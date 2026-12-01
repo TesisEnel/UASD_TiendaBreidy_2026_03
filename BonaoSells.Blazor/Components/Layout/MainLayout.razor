@@ -1,23 +1,51 @@
 ﻿@inherits LayoutComponentBase
+@using System.Security.Claims
 
 <div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+    <AuthorizeView>
+        <Authorized>
+            <div class="sidebar">
+                <NavMenu />
+            </div>
+        </Authorized>
+    </AuthorizeView>
 
     <main>
         <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            <AuthorizeView>
+                <Authorized>
+                    <div class="d-flex align-items-center justify-content-between w-100">
+                        <span class="text-muted small d-none d-md-inline">Sistema de Gestión de Tienda</span>
+                        <div class="d-flex align-items-center gap-3 ms-auto">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                    @(context.User.FindFirst(ClaimTypes.Role)?.Value ?? "Usuario")
+                                </span>
+                                <span class="fw-semibold text-dark small">
+                                    @(context.User.FindFirst("NombreCompleto")?.Value ?? context.User.Identity?.Name)
+                                </span>
+                            </div>
+                            <form method="post" action="/account/logout" class="d-inline">
+                                <AntiforgeryToken />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar sesión</button>
+                            </form>
+                        </div>
+                    </div>
+                </Authorized>
+                <NotAuthorized>
+                    <span class="text-muted small me-auto">BonaoSells ERP</span>
+                </NotAuthorized>
+            </AuthorizeView>
         </div>
 
-        <article class="content px-4">
+        <article class="content px-4 py-3">
             @Body
         </article>
     </main>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    Ha ocurrido un error inesperado.
+    <a href="." class="reload">Recargar</a>
     <span class="dismiss">🗙</span>
 </div>

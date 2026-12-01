@@ -19,4 +19,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\BonaoSells.API\BonaoSells.API.csproj" />
+    <ProjectReference Include="..\BonaoSells.Application\BonaoSells.Application.csproj" />
+    <ProjectReference Include="..\BonaoSells.Blazor\BonaoSells.Blazor.csproj" />
+    <ProjectReference Include="..\BonaoSells.Infrastructure\BonaoSells.Infrastructure.csproj" />
+  </ItemGroup>
+
 </Project>

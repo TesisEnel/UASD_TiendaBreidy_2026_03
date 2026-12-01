@@ -1,0 +1,297 @@
+@page "/empleados"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Empleados - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Empleados</h1>
+        <p class="erp-page-subtitle">Administra el personal de la tienda, cargos e información de contacto</p>
+    </div>
+    <button class="btn btn-primary" @onclick="AbrirCrearModal">+ Nuevo Empleado</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+<div class="erp-card p-3 mb-3">
+    <input type="text" class="form-control" placeholder="Buscar por nombre, apellido o cargo..." @bind="busqueda" @bind:event="oninput" />
+</div>
+
+@if (cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Nombre Completo</th>
+                        <th>Cargo</th>
+                        <th>Correo</th>
+                        <th>Teléfono</th>
+                        <th>Contratación</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (EmpleadosFiltrados.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No se encontraron empleados.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var e in EmpleadosFiltrados)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@e.NombreCompleto</td>
+                                <td><span class="badge bg-info-subtle text-dark">@(e.Cargo ?? "-")</span></td>
+                                <td class="small text-muted">@(e.Email ?? "-")</td>
+                                <td>@(e.Telefono ?? "-")</td>
+                                <td class="small text-muted">@(e.FechaContratacion?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-info btn-sm me-1" @onclick="() => empleadoDetalle = e">Detalles</button>
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarModal(e)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => empleadoAEliminar = e">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editando ? "Editar Empleado" : "Nuevo Empleado")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarFormulario = false"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(errorFormulario))
+                    {
+                        <div class="alert alert-danger py-2">@errorFormulario</div>
+                    }
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Nombre *</label>
+                            <input type="text" class="form-control" @bind="formModel.Nombre" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Apellido *</label>
+                            <input type="text" class="form-control" @bind="formModel.Apellido" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Cargo</label>
+                            <input type="text" class="form-control" @bind="formModel.Cargo" placeholder="Ej. Administrador, Vendedor, Almacén" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Fecha de Contratación</label>
+                            <input type="date" class="form-control" @bind="fechaContratacionInput" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Correo Electrónico</label>
+                            <input type="email" class="form-control" @bind="formModel.Email" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Teléfono</label>
+                            <input type="text" class="form-control" @bind="formModel.Telefono" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarFormulario = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarEmpleadoAsync" disabled="@guardando">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (empleadoDetalle != null)
+{
+    var comprasEmp = compras.Where(c => c.EmpleadoId == empleadoDetalle.EmpleadoId).ToList();
+    var ventasEmp = ventas.Where(v => v.EmpleadoId == empleadoDetalle.EmpleadoId).ToList();
+    var usuariosEmp = usuarios.Where(u => u.EmpleadoId == empleadoDetalle.EmpleadoId).ToList();
+
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Ficha de Empleado: @empleadoDetalle.NombreCompleto</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => empleadoDetalle = null"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6"><strong>Cargo:</strong> @(empleadoDetalle.Cargo ?? "-")</div>
+                        <div class="col-md-6"><strong>Contratación:</strong> @(empleadoDetalle.FechaContratacion?.ToString("dd/MM/yyyy") ?? "-")</div>
+                        <div class="col-md-6"><strong>Correo:</strong> @(empleadoDetalle.Email ?? "-")</div>
+                        <div class="col-md-6"><strong>Teléfono:</strong> @(empleadoDetalle.Telefono ?? "-")</div>
+                    </div>
+                    <hr />
+                    <div class="row g-3 text-center">
+                        <div class="col-4">
+                            <div class="p-2 bg-light rounded">
+                                <div class="small text-muted">Compras Gestionadas</div>
+                                <div class="fs-5 fw-bold">@comprasEmp.Count</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 bg-light rounded">
+                                <div class="small text-muted">Ventas Realizadas</div>
+                                <div class="fs-5 fw-bold">@ventasEmp.Count</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 bg-light rounded">
+                                <div class="small text-muted">Cuentas de Usuario</div>
+                                <div class="fs-5 fw-bold">@usuariosEmp.Count</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" @onclick="() => empleadoDetalle = null">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(empleadoAEliminar != null)"
+              Titulo="Eliminar empleado"
+              Mensaje="@($"¿Está seguro de eliminar al empleado '{empleadoAEliminar?.NombreCompleto}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarAsync"
+              OnCancelar="() => empleadoAEliminar = null" />
+
+@code {
+    private bool cargando = true;
+    private bool guardando;
+    private bool mostrarFormulario;
+    private bool editando;
+    private string? mensajeError;
+    private string? mensajeExito;
+    private string? errorFormulario;
+    private string busqueda = string.Empty;
+    private DateOnly? fechaContratacionInput;
+
+    private List<EmpleadoModel> empleados = [];
+    private List<CompraModel> compras = [];
+    private List<VentaModel> ventas = [];
+    private List<UsuarioModel> usuarios = [];
+
+    private EmpleadoModel formModel = new();
+    private EmpleadoModel? empleadoDetalle;
+    private EmpleadoModel? empleadoAEliminar;
+
+    private List<EmpleadoModel> EmpleadosFiltrados => string.IsNullOrWhiteSpace(busqueda)
+        ? empleados
+        : empleados.Where(e =>
+            e.NombreCompleto.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            e.Cargo?.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) == true).ToList();
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tEmp = Api.GetListAsync<EmpleadoModel>("api/empleados");
+        var tComp = Api.GetListAsync<CompraModel>("api/compras");
+        var tVent = Api.GetListAsync<VentaModel>("api/ventas");
+        var tUsr = Api.GetListAsync<UsuarioModel>("api/usuarios");
+        await Task.WhenAll(tEmp, tComp, tVent, tUsr);
+
+        empleados = tEmp.Result.Data ?? [];
+        compras = tComp.Result.Data ?? [];
+        ventas = tVent.Result.Data ?? [];
+        usuarios = tUsr.Result.Data ?? [];
+        mensajeError = tEmp.Result.MensajeError;
+        cargando = false;
+    }
+
+    private void AbrirCrearModal()
+    {
+        editando = false;
+        errorFormulario = null;
+        fechaContratacionInput = DateOnly.FromDateTime(DateTime.Today);
+        formModel = new EmpleadoModel { FechaContratacion = fechaContratacionInput };
+        mostrarFormulario = true;
+    }
+
+    private void AbrirEditarModal(EmpleadoModel e)
+    {
+        editando = true;
+        errorFormulario = null;
+        fechaContratacionInput = e.FechaContratacion;
+        formModel = new EmpleadoModel
+        {
+            EmpleadoId = e.EmpleadoId,
+            Nombre = e.Nombre,
+            Apellido = e.Apellido,
+            Cargo = e.Cargo,
+            Email = e.Email,
+            Telefono = e.Telefono,
+            FechaContratacion = e.FechaContratacion
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarEmpleadoAsync()
+    {
+        errorFormulario = null;
+        if (string.IsNullOrWhiteSpace(formModel.Nombre) || string.IsNullOrWhiteSpace(formModel.Apellido))
+        {
+            errorFormulario = "Nombre y apellido son obligatorios.";
+            return;
+        }
+
+        formModel.FechaContratacion = fechaContratacionInput;
+        guardando = true;
+
+        var ok = editando
+            ? (await Api.PutAsync($"api/empleados/{formModel.EmpleadoId}", formModel)).Exito
+            : (await Api.PostAsync<EmpleadoModel, EmpleadoModel>("api/empleados", formModel)).Exito;
+
+        if (ok)
+        {
+            mensajeExito = editando ? "Empleado actualizado." : "Empleado registrado.";
+            mostrarFormulario = false;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            errorFormulario = "No se pudo guardar el empleado.";
+        }
+        guardando = false;
+    }
+
+    private async Task ConfirmarEliminarAsync()
+    {
+        if (empleadoAEliminar == null) return;
+        guardando = true;
+        var res = await Api.DeleteAsync($"api/empleados/{empleadoAEliminar.EmpleadoId}");
+        if (res.Exito)
+        {
+            mensajeExito = "Empleado eliminado.";
+            empleadoAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+            empleadoAEliminar = null;
+        }
+        guardando = false;
+    }
+}

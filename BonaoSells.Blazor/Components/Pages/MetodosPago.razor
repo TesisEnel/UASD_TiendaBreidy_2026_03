@@ -1,0 +1,169 @@
+@page "/metodos-pago"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Métodos de Pago - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Métodos de Pago</h1>
+        <p class="erp-page-subtitle">Administra las formas de pago aceptadas en la tienda</p>
+    </div>
+    <button class="btn btn-primary" @onclick="AbrirCrearModal">+ Nuevo Método</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+@if (cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre del Método de Pago</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (metodos.Count == 0)
+                    {
+                        <tr><td colspan="3" class="text-center text-muted py-4">No hay métodos de pago registrados.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var m in metodos)
+                        {
+                            <tr>
+                                <td class="text-muted">#@m.MetodoPagoId</td>
+                                <td class="fw-semibold">@m.Nombre</td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarModal(m)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => metodoAEliminar = m">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editando ? "Editar Método de Pago" : "Nuevo Método de Pago")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarFormulario = false"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label fw-semibold">Nombre *</label>
+                    <input type="text" class="form-control" @bind="formModel.Nombre" placeholder="Ej. Efectivo, Tarjeta, Transferencia" />
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarFormulario = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarAsync" disabled="@guardando">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(metodoAEliminar != null)"
+              Titulo="Eliminar método de pago"
+              Mensaje="@($"¿Está seguro de eliminar el método de pago '{metodoAEliminar?.Nombre}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarAsync"
+              OnCancelar="() => metodoAEliminar = null" />
+
+@code {
+    private bool cargando = true;
+    private bool guardando;
+    private bool mostrarFormulario;
+    private bool editando;
+    private string? mensajeError;
+    private string? mensajeExito;
+
+    private List<MetodoPagoModel> metodos = [];
+    private MetodoPagoModel formModel = new();
+    private MetodoPagoModel? metodoAEliminar;
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var res = await Api.GetListAsync<MetodoPagoModel>("api/metodopagos");
+        metodos = res.Data ?? [];
+        mensajeError = res.MensajeError;
+        cargando = false;
+    }
+
+    private void AbrirCrearModal()
+    {
+        editando = false;
+        formModel = new MetodoPagoModel();
+        mostrarFormulario = true;
+    }
+
+    private void AbrirEditarModal(MetodoPagoModel m)
+    {
+        editando = true;
+        formModel = new MetodoPagoModel { MetodoPagoId = m.MetodoPagoId, Nombre = m.Nombre };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (string.IsNullOrWhiteSpace(formModel.Nombre))
+        {
+            mensajeError = "El nombre del método de pago es obligatorio.";
+            return;
+        }
+        guardando = true;
+        var ok = editando
+            ? (await Api.PutAsync($"api/metodopagos/{formModel.MetodoPagoId}", formModel)).Exito
+            : (await Api.PostAsync<MetodoPagoModel, MetodoPagoModel>("api/metodopagos", formModel)).Exito;
+
+        if (ok)
+        {
+            mensajeExito = editando ? "Método de pago actualizado." : "Método de pago registrado.";
+            mostrarFormulario = false;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = "No se pudo guardar el método de pago.";
+        }
+        guardando = false;
+    }
+
+    private async Task ConfirmarEliminarAsync()
+    {
+        if (metodoAEliminar == null) return;
+        guardando = true;
+        var res = await Api.DeleteAsync($"api/metodopagos/{metodoAEliminar.MetodoPagoId}");
+        if (res.Exito)
+        {
+            mensajeExito = "Método de pago eliminado.";
+            metodoAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+            metodoAEliminar = null;
+        }
+        guardando = false;
+    }
+}

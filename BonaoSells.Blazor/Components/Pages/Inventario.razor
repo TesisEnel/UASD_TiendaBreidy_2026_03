@@ -1,0 +1,378 @@
+@page "/inventario"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Inventario - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Inventario</h1>
+        <p class="erp-page-subtitle">Control de existencias actuales, alertas de reposición y movimientos de entradas/salidas</p>
+    </div>
+    <button class="btn btn-outline-secondary btn-sm" @onclick="CargarDatosAsync" disabled="@cargando">Actualizar</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+@if (!cargando && ProductosReposicion.Count > 0)
+{
+    <div class="alert alert-warning shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <strong>Alerta de reposición:</strong> Hay <strong>@ProductosReposicion.Count</strong> producto(s) con existencias en o por debajo de su punto de reorden.
+        </div>
+        <button class="btn btn-warning btn-sm fw-semibold" @onclick='() => { tabActiva = "existencias"; filtroStock = "bajo"; }'>
+            Ver productos en alerta
+        </button>
+    </div>
+}
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <button class="nav-link @(tabActiva == "existencias" ? "active fw-semibold" : "")" @onclick='() => tabActiva = "existencias"'>
+            Existencias Actuales (@productos.Count)
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link @(tabActiva == "movimientos" ? "active fw-semibold" : "")" @onclick='() => tabActiva = "movimientos"'>
+            Entradas y Salidas (@Movimientos.Count)
+        </button>
+    </li>
+</ul>
+
+@if (cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else if (tabActiva == "existencias")
+{
+    <div class="erp-card p-3 mb-3">
+        <div class="row g-2">
+            <div class="col-md-6">
+                <input type="text" class="form-control" placeholder="Buscar producto por nombre o SKU..." @bind="busqueda" @bind:event="oninput" />
+            </div>
+            <div class="col-md-4">
+                <select class="form-select" @bind="filtroStock">
+                    <option value="todos">Todos los niveles de stock</option>
+                    <option value="bajo">Necesitan reposición (Bajo / Agotado)</option>
+                    <option value="agotado">Solo agotados (0 unidades)</option>
+                    <option value="optimo">Stock óptimo</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button class="btn btn-outline-secondary" @onclick='() => { busqueda = string.Empty; filtroStock = "todos"; }'>Limpiar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th class="text-end">Stock</th>
+                        <th class="text-end">Punto Reorden</th>
+                        <th>Estado</th>
+                        <th class="text-end">Valor Costo</th>
+                        <th class="text-end">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (ExistenciasFiltradas.Count == 0)
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-4">No hay productos que coincidan con el filtro.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var p in ExistenciasFiltradas)
+                        {
+                            var stock = p.Stock ?? 0;
+                            var reorden = p.PuntoReorden ?? 0;
+                            <tr>
+                                <td class="small text-muted">@(p.Sku ?? "-")</td>
+                                <td class="fw-semibold">@p.Nombre</td>
+                                <td>@ObtenerNombreCategoria(p.CategoriaId)</td>
+                                <td class="text-end fw-bold">@stock</td>
+                                <td class="text-end text-muted">@reorden</td>
+                                <td>
+                                    @if (stock <= 0)
+                                    {
+                                        <span class="badge bg-danger">Agotado</span>
+                                    }
+                                    else if (stock <= reorden)
+                                    {
+                                        <span class="badge bg-warning text-dark">Reponer</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Óptimo</span>
+                                    }
+                                </td>
+                                <td class="text-end">@((stock * p.Costo).ToString("C2"))</td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-primary btn-sm" @onclick="() => AbrirAjuste(p)">Ajustar stock</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    <div class="erp-card p-3 mb-3">
+        <div class="row g-2">
+            <div class="col-md-5">
+                <select class="form-select" @bind="filtroTipoMovimiento">
+                    <option value="">Todos los movimientos (Entradas y Salidas)</option>
+                    <option value="Entrada">Solo Entradas (Compras)</option>
+                    <option value="Salida">Solo Salidas (Ventas)</option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <select class="form-select" @bind="filtroProductoMovimiento">
+                    <option value="0">Todos los productos</option>
+                    @foreach (var p in productos)
+                    {
+                        <option value="@p.ProductoId">@p.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button class="btn btn-outline-secondary" @onclick='() => { filtroTipoMovimiento = ""; filtroProductoMovimiento = 0; }'>Limpiar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Tipo</th>
+                        <th>Fecha</th>
+                        <th>Documento</th>
+                        <th>Producto</th>
+                        <th class="text-end">Cantidad</th>
+                        <th class="text-end">Costo / Precio Unit.</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (MovimientosFiltrados.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No hay movimientos de inventario registrados en Compras o Ventas.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var m in MovimientosFiltrados)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="badge @(m.Tipo == "Entrada" ? "bg-success" : "bg-danger")">@m.Tipo</span>
+                                </td>
+                                <td class="small text-muted">@m.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@m.Referencia</td>
+                                <td class="fw-semibold">@m.ProductoNombre</td>
+                                <td class="text-end fw-bold @(m.Tipo == "Entrada" ? "text-success" : "text-danger")">
+                                    @(m.Tipo == "Entrada" ? "+" : "-")@m.Cantidad
+                                </td>
+                                <td class="text-end">@m.MontoUnitario.ToString("C2")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (productoAjuste != null)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Ajustar Existencias: @productoAjuste.Nombre</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => productoAjuste = null"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Stock actual</label>
+                        <input type="number" min="0" class="form-control" @bind="ajusteStockValor" />
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Punto de reorden</label>
+                        <input type="number" min="0" class="form-control" @bind="ajusteReordenValor" />
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => productoAjuste = null">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarAjusteAsync" disabled="@guardando">Guardar ajuste</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string tabActiva = "existencias";
+    private bool cargando = true;
+    private bool guardando;
+    private string? mensajeError;
+    private string? mensajeExito;
+
+    private string busqueda = string.Empty;
+    private string filtroStock = "todos";
+    private string filtroTipoMovimiento = string.Empty;
+    private int filtroProductoMovimiento;
+
+    private List<ProductoModel> productos = [];
+    private List<CategoriaModel> categorias = [];
+    private List<CompraModel> compras = [];
+    private List<CompraDetalleModel> compraDetalles = [];
+    private List<VentaModel> ventas = [];
+    private List<VentaDetalleModel> ventaDetalles = [];
+
+    private ProductoModel? productoAjuste;
+    private int ajusteStockValor;
+    private int ajusteReordenValor;
+
+    private List<ProductoModel> ProductosReposicion =>
+        productos.Where(p => (p.Stock ?? 0) <= (p.PuntoReorden ?? 0)).ToList();
+
+    private List<ProductoModel> ExistenciasFiltradas => productos.Where(p =>
+    {
+        var stock = p.Stock ?? 0;
+        var reorden = p.PuntoReorden ?? 0;
+
+        if (filtroStock == "bajo" && stock > reorden) return false;
+        if (filtroStock == "agotado" && stock > 0) return false;
+        if (filtroStock == "optimo" && stock <= reorden) return false;
+
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var term = busqueda.Trim();
+            var matchNom = p.Nombre?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+            var matchSku = p.Sku?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+            if (!matchNom && !matchSku) return false;
+        }
+        return true;
+    }).OrderBy(p => p.Stock ?? 0).ToList();
+
+    private List<MovimientoInventarioItem> Movimientos
+    {
+        get
+        {
+            var list = new List<MovimientoInventarioItem>();
+            foreach (var d in compraDetalles)
+            {
+                var compra = compras.FirstOrDefault(c => c.CompraId == d.CompraId);
+                list.Add(new MovimientoInventarioItem
+                {
+                    Tipo = "Entrada",
+                    Fecha = compra?.Fecha ?? DateTime.MinValue,
+                    Referencia = $"Compra #{d.CompraId} ({compra?.Estado ?? "Pendiente"})",
+                    ProductoId = d.ProductoId,
+                    ProductoNombre = productos.FirstOrDefault(p => p.ProductoId == d.ProductoId)?.Nombre ?? $"Producto #{d.ProductoId}",
+                    Cantidad = d.Cantidad ?? 0,
+                    MontoUnitario = d.CostoUnitario
+                });
+            }
+            foreach (var d in ventaDetalles)
+            {
+                var venta = ventas.FirstOrDefault(v => v.VentaId == d.VentaId);
+                list.Add(new MovimientoInventarioItem
+                {
+                    Tipo = "Salida",
+                    Fecha = venta?.Fecha ?? DateTime.MinValue,
+                    Referencia = $"Venta #{d.VentaId}",
+                    ProductoId = d.ProductoId,
+                    ProductoNombre = productos.FirstOrDefault(p => p.ProductoId == d.ProductoId)?.Nombre ?? $"Producto #{d.ProductoId}",
+                    Cantidad = d.Cantidad ?? 0,
+                    MontoUnitario = d.Precio
+                });
+            }
+            return list.OrderByDescending(m => m.Fecha).ToList();
+        }
+    }
+
+    private List<MovimientoInventarioItem> MovimientosFiltrados => Movimientos.Where(m =>
+    {
+        if (!string.IsNullOrWhiteSpace(filtroTipoMovimiento) && m.Tipo != filtroTipoMovimiento)
+            return false;
+        if (filtroProductoMovimiento > 0 && m.ProductoId != filtroProductoMovimiento)
+            return false;
+        return true;
+    }).ToList();
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tProd = Api.GetListAsync<ProductoModel>("api/productos");
+        var tCat = Api.GetListAsync<CategoriaModel>("api/categorias");
+        var tComp = Api.GetListAsync<CompraModel>("api/compras");
+        var tCDet = Api.GetListAsync<CompraDetalleModel>("api/compradetalles");
+        var tVent = Api.GetListAsync<VentaModel>("api/ventas");
+        var tVDet = Api.GetListAsync<VentaDetalleModel>("api/ventadetalles");
+
+        await Task.WhenAll(tProd, tCat, tComp, tCDet, tVent, tVDet);
+
+        productos = tProd.Result.Data ?? [];
+        categorias = tCat.Result.Data ?? [];
+        compras = tComp.Result.Data ?? [];
+        compraDetalles = tCDet.Result.Data ?? [];
+        ventas = tVent.Result.Data ?? [];
+        ventaDetalles = tVDet.Result.Data ?? [];
+        mensajeError = tProd.Result.MensajeError;
+        cargando = false;
+    }
+
+    private string ObtenerNombreCategoria(int id) =>
+        categorias.FirstOrDefault(c => c.CategoriaId == id)?.Nombre ?? $"#{id}";
+
+    private void AbrirAjuste(ProductoModel p)
+    {
+        productoAjuste = p;
+        ajusteStockValor = p.Stock ?? 0;
+        ajusteReordenValor = p.PuntoReorden ?? 0;
+    }
+
+    private async Task GuardarAjusteAsync()
+    {
+        if (productoAjuste == null) return;
+        guardando = true;
+        productoAjuste.Stock = Math.Max(0, ajusteStockValor);
+        productoAjuste.PuntoReorden = Math.Max(0, ajusteReordenValor);
+
+        var res = await Api.PutAsync($"api/productos/{productoAjuste.ProductoId}", productoAjuste);
+        if (res.Exito)
+        {
+            mensajeExito = $"Existencias de '{productoAjuste.Nombre}' actualizadas.";
+            productoAjuste = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+        }
+        guardando = false;
+    }
+
+    private sealed class MovimientoInventarioItem
+    {
+        public string Tipo { get; set; } = string.Empty;
+        public DateTime Fecha { get; set; }
+        public string Referencia { get; set; } = string.Empty;
+        public int ProductoId { get; set; }
+        public string ProductoNombre { get; set; } = string.Empty;
+        public int Cantidad { get; set; }
+        public decimal MontoUnitario { get; set; }
+    }
+}

@@ -1,0 +1,524 @@
+@page "/productos"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Productos - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Productos</h1>
+        <p class="erp-page-subtitle">Administra el catálogo, precios, costos, existencias y especificaciones técnicas</p>
+    </div>
+    <button class="btn btn-primary" @onclick="AbrirCrearModal">+ Nuevo Producto</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+<!-- Filtros y búsqueda -->
+<div class="erp-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold text-muted">Buscar por nombre o SKU</label>
+            <input type="text" class="form-control" placeholder="Ej. Laptop, SKU-001..." @bind="busqueda" @bind:event="oninput" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted">Categoría</label>
+            <select class="form-select" @bind="filtroCategoriaId">
+                <option value="0">Todas las categorías</option>
+                @foreach (var cat in categorias)
+                {
+                    <option value="@cat.CategoriaId">@cat.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted">Marca</label>
+            <select class="form-select" @bind="filtroMarcaId">
+                <option value="0">Todas las marcas</option>
+                @foreach (var marca in marcas)
+                {
+                    <option value="@marca.MarcaId">@marca.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-1 d-grid">
+            <button class="btn btn-outline-secondary" @onclick="LimpiarFiltros" title="Limpiar filtros">Limpiar</button>
+        </div>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small text-muted">Mostrando @ProductosFiltrados.Count de @productos.Count productos</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th>Marca</th>
+                        <th class="text-end">Costo</th>
+                        <th class="text-end">Precio</th>
+                        <th class="text-end">Stock</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (ProductosFiltrados.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">No se encontraron productos con los filtros actuales.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var p in ProductosFiltrados)
+                        {
+                            var bajoStock = (p.Stock ?? 0) <= (p.PuntoReorden ?? 0);
+                            <tr>
+                                <td class="text-muted small">@(string.IsNullOrWhiteSpace(p.Sku) ? "-" : p.Sku)</td>
+                                <td>
+                                    <div class="fw-semibold">@p.Nombre</div>
+                                    @if (!string.IsNullOrWhiteSpace(p.Garantia))
+                                    {
+                                        <div class="small text-muted">Garantía: @p.Garantia</div>
+                                    }
+                                </td>
+                                <td>@ObtenerNombreCategoria(p.CategoriaId)</td>
+                                <td>@ObtenerNombreMarca(p.MarcaId)</td>
+                                <td class="text-end">@p.Costo.ToString("C2")</td>
+                                <td class="text-end fw-semibold">@p.Precio.ToString("C2")</td>
+                                <td class="text-end">
+                                    <span class="badge @((p.Stock ?? 0) <= 0 ? "bg-danger" : bajoStock ? "bg-warning text-dark" : "bg-success-subtle text-success")">
+                                        @(p.Stock ?? 0) u.
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-info btn-sm me-1" @onclick="() => AbrirDetallesModal(p)">Detalles</button>
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarModal(p)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarEliminar(p)">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- Modal Crear / Editar Producto -->
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editando ? "Editar Producto" : "Nuevo Producto")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CerrarFormulario" disabled="@guardando"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(errorFormulario))
+                    {
+                        <div class="alert alert-danger py-2">@errorFormulario</div>
+                    }
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">SKU</label>
+                            <input type="text" class="form-control" @bind="formModel.Sku" placeholder="Ej. PRD-001" />
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Nombre *</label>
+                            <input type="text" class="form-control" @bind="formModel.Nombre" placeholder="Nombre del producto" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Categoría *</label>
+                            <select class="form-select" @bind="formModel.CategoriaId">
+                                <option value="0">-- Seleccione categoría --</option>
+                                @foreach (var cat in categorias)
+                                {
+                                    <option value="@cat.CategoriaId">@cat.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Marca *</label>
+                            <select class="form-select" @bind="formModel.MarcaId">
+                                <option value="0">-- Seleccione marca --</option>
+                                @foreach (var m in marcas)
+                                {
+                                    <option value="@m.MarcaId">@m.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Descripción</label>
+                            <textarea class="form-control" rows="2" @bind="formModel.Descripcion"></textarea>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Costo *</label>
+                            <input type="number" step="0.01" min="0" class="form-control" @bind="formModel.Costo" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Precio Venta *</label>
+                            <input type="number" step="0.01" min="0" class="form-control" @bind="formModel.Precio" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">ITBIS</label>
+                            <input type="number" step="0.01" min="0" class="form-control" @bind="formModel.Itbis" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Margen (%)</label>
+                            <input type="number" step="0.01" min="0" max="999.99" class="form-control" @bind="formModel.MargenGanancia" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Stock actual</label>
+                            <input type="number" min="0" class="form-control" @bind="formModel.Stock" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Punto de reorden</label>
+                            <input type="number" min="0" class="form-control" @bind="formModel.PuntoReorden" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Garantía</label>
+                            <input type="text" class="form-control" @bind="formModel.Garantia" placeholder="Ej. 12 meses" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CerrarFormulario" disabled="@guardando">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarProductoAsync" disabled="@guardando">
+                        @(guardando ? "Guardando..." : "Guardar")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal Detalles + Especificaciones Técnicas -->
+@if (productoDetalle != null)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Detalles del Producto: @productoDetalle.Nombre</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => productoDetalle = null"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4"><strong>SKU:</strong> @(productoDetalle.Sku ?? "-")</div>
+                        <div class="col-md-4"><strong>Categoría:</strong> @ObtenerNombreCategoria(productoDetalle.CategoriaId)</div>
+                        <div class="col-md-4"><strong>Marca:</strong> @ObtenerNombreMarca(productoDetalle.MarcaId)</div>
+                        <div class="col-md-4"><strong>Costo:</strong> @productoDetalle.Costo.ToString("C2")</div>
+                        <div class="col-md-4"><strong>Precio:</strong> @productoDetalle.Precio.ToString("C2")</div>
+                        <div class="col-md-4"><strong>ITBIS:</strong> @((productoDetalle.Itbis ?? 0).ToString("C2"))</div>
+                        <div class="col-md-4"><strong>Stock:</strong> @(productoDetalle.Stock ?? 0)</div>
+                        <div class="col-md-4"><strong>Punto Reorden:</strong> @(productoDetalle.PuntoReorden ?? 0)</div>
+                        <div class="col-md-4"><strong>Garantía:</strong> @(productoDetalle.Garantia ?? "-")</div>
+                        <div class="col-12"><strong>Descripción:</strong> @(string.IsNullOrWhiteSpace(productoDetalle.Descripcion) ? "Sin descripción" : productoDetalle.Descripcion)</div>
+                    </div>
+
+                    <hr />
+                    <h6 class="fw-bold mb-2">Especificaciones Técnicas</h6>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-5">
+                            <input type="text" class="form-control form-control-sm" placeholder="Clave (ej. Procesador)" @bind="nuevaSpecClave" />
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" class="form-control form-control-sm" placeholder="Valor (ej. Intel Core i7)" @bind="nuevaSpecValor" />
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button class="btn btn-primary btn-sm" @onclick="AgregarEspecificacionAsync">Agregar</button>
+                        </div>
+                    </div>
+
+                    @if (SpecsProductoActual.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">No hay especificaciones técnicas registradas para este producto.</p>
+                    }
+                    else
+                    {
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Característica</th>
+                                    <th>Valor</th>
+                                    <th class="text-end" style="width: 90px;">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var spec in SpecsProductoActual)
+                                {
+                                    <tr>
+                                        <td>@spec.Clave</td>
+                                        <td>@spec.Valor</td>
+                                        <td class="text-end">
+                                            <button class="btn btn-outline-danger btn-sm py-0" @onclick="() => EliminarEspecificacionAsync(spec.EspecificacionId)">Quitar</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" @onclick="() => productoDetalle = null">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(productoAEliminar != null)"
+              Titulo="Eliminar producto"
+              Mensaje="@($"¿Está seguro de que desea eliminar el producto '{productoAEliminar?.Nombre}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@eliminando"
+              OnConfirmar="ConfirmarEliminarAsync"
+              OnCancelar="() => productoAEliminar = null" />
+
+@code {
+    private bool cargando = true;
+    private bool guardando;
+    private bool eliminando;
+    private bool mostrarFormulario;
+    private bool editando;
+    private string? mensajeError;
+    private string? mensajeExito;
+    private string? errorFormulario;
+
+    private string busqueda = string.Empty;
+    private int filtroCategoriaId;
+    private int filtroMarcaId;
+
+    private List<ProductoModel> productos = [];
+    private List<CategoriaModel> categorias = [];
+    private List<MarcaModel> marcas = [];
+    private List<EspecificacionTecnicaModel> especificaciones = [];
+
+    private ProductoModel formModel = new();
+    private ProductoModel? productoDetalle;
+    private ProductoModel? productoAEliminar;
+    private string nuevaSpecClave = string.Empty;
+    private string nuevaSpecValor = string.Empty;
+
+    private List<ProductoModel> ProductosFiltrados => productos.Where(p =>
+    {
+        if (filtroCategoriaId > 0 && p.CategoriaId != filtroCategoriaId)
+            return false;
+        if (filtroMarcaId > 0 && p.MarcaId != filtroMarcaId)
+            return false;
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var term = busqueda.Trim();
+            var matchNombre = p.Nombre?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+            var matchSku = p.Sku?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+            if (!matchNombre && !matchSku)
+                return false;
+        }
+        return true;
+    }).ToList();
+
+    private List<EspecificacionTecnicaModel> SpecsProductoActual =>
+        productoDetalle == null
+            ? []
+            : especificaciones.Where(e => e.ProductoId == productoDetalle.ProductoId).ToList();
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tProd = Api.GetListAsync<ProductoModel>("api/productos");
+        var tCat = Api.GetListAsync<CategoriaModel>("api/categorias");
+        var tMarca = Api.GetListAsync<MarcaModel>("api/marcas");
+        var tSpecs = Api.GetListAsync<EspecificacionTecnicaModel>("api/especificacionestecnicas");
+
+        await Task.WhenAll(tProd, tCat, tMarca, tSpecs);
+
+        productos = tProd.Result.Data ?? [];
+        categorias = tCat.Result.Data ?? [];
+        marcas = tMarca.Result.Data ?? [];
+        especificaciones = tSpecs.Result.Data ?? [];
+
+        mensajeError = tProd.Result.MensajeError ?? tCat.Result.MensajeError ?? tMarca.Result.MensajeError;
+        cargando = false;
+    }
+
+    private string ObtenerNombreCategoria(int id) =>
+        categorias.FirstOrDefault(c => c.CategoriaId == id)?.Nombre ?? $"#{id}";
+
+    private string ObtenerNombreMarca(int id) =>
+        marcas.FirstOrDefault(m => m.MarcaId == id)?.Nombre ?? $"#{id}";
+
+    private void LimpiarFiltros()
+    {
+        busqueda = string.Empty;
+        filtroCategoriaId = 0;
+        filtroMarcaId = 0;
+    }
+
+    private void AbrirCrearModal()
+    {
+        editando = false;
+        errorFormulario = null;
+        formModel = new ProductoModel
+        {
+            CategoriaId = categorias.FirstOrDefault()?.CategoriaId ?? 0,
+            MarcaId = marcas.FirstOrDefault()?.MarcaId ?? 0,
+            Stock = 0,
+            PuntoReorden = 5
+        };
+        mostrarFormulario = true;
+    }
+
+    private void AbrirEditarModal(ProductoModel p)
+    {
+        editando = true;
+        errorFormulario = null;
+        formModel = new ProductoModel
+        {
+            ProductoId = p.ProductoId,
+            CategoriaId = p.CategoriaId,
+            MarcaId = p.MarcaId,
+            Sku = p.Sku,
+            Nombre = p.Nombre,
+            Descripcion = p.Descripcion,
+            Costo = p.Costo,
+            Precio = p.Precio,
+            Stock = p.Stock,
+            PuntoReorden = p.PuntoReorden,
+            Garantia = p.Garantia,
+            MargenGanancia = p.MargenGanancia,
+            Itbis = p.Itbis
+        };
+        mostrarFormulario = true;
+    }
+
+    private void CerrarFormulario()
+    {
+        mostrarFormulario = false;
+        errorFormulario = null;
+    }
+
+    private async Task GuardarProductoAsync()
+    {
+        errorFormulario = null;
+        if (string.IsNullOrWhiteSpace(formModel.Nombre) || formModel.CategoriaId <= 0 || formModel.MarcaId <= 0)
+        {
+            errorFormulario = "Nombre, Categoría y Marca son obligatorios.";
+            return;
+        }
+        if (formModel.Costo < 0 || formModel.Precio < 0)
+        {
+            errorFormulario = "El costo y el precio no pueden ser negativos.";
+            return;
+        }
+
+        guardando = true;
+        if (editando)
+        {
+            var res = await Api.PutAsync($"api/productos/{formModel.ProductoId}", formModel);
+            if (res.Exito)
+            {
+                mensajeExito = "Producto actualizado correctamente.";
+                mostrarFormulario = false;
+                await CargarDatosAsync();
+            }
+            else
+            {
+                errorFormulario = res.MensajeError;
+            }
+        }
+        else
+        {
+            var res = await Api.PostAsync<ProductoModel, ProductoModel>("api/productos", formModel);
+            if (res.Exito)
+            {
+                mensajeExito = "Producto registrado correctamente.";
+                mostrarFormulario = false;
+                await CargarDatosAsync();
+            }
+            else
+            {
+                errorFormulario = res.MensajeError;
+            }
+        }
+        guardando = false;
+    }
+
+    private void AbrirDetallesModal(ProductoModel p)
+    {
+        nuevaSpecClave = string.Empty;
+        nuevaSpecValor = string.Empty;
+        productoDetalle = p;
+    }
+
+    private async Task AgregarEspecificacionAsync()
+    {
+        if (productoDetalle == null || string.IsNullOrWhiteSpace(nuevaSpecClave) || string.IsNullOrWhiteSpace(nuevaSpecValor))
+            return;
+
+        var dto = new EspecificacionTecnicaModel
+        {
+            ProductoId = productoDetalle.ProductoId,
+            Clave = nuevaSpecClave.Trim(),
+            Valor = nuevaSpecValor.Trim()
+        };
+
+        var res = await Api.PostAsync<EspecificacionTecnicaModel, EspecificacionTecnicaModel>("api/especificacionestecnicas", dto);
+        if (res.Exito && res.Data != null)
+        {
+            especificaciones.Add(res.Data);
+            nuevaSpecClave = string.Empty;
+            nuevaSpecValor = string.Empty;
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+        }
+    }
+
+    private async Task EliminarEspecificacionAsync(int id)
+    {
+        var res = await Api.DeleteAsync($"api/especificacionestecnicas/{id}");
+        if (res.Exito)
+            especificaciones.RemoveAll(e => e.EspecificacionId == id);
+        else
+            mensajeError = res.MensajeError;
+    }
+
+    private void SolicitarEliminar(ProductoModel p) => productoAEliminar = p;
+
+    private async Task ConfirmarEliminarAsync()
+    {
+        if (productoAEliminar == null) return;
+        eliminando = true;
+        var res = await Api.DeleteAsync($"api/productos/{productoAEliminar.ProductoId}");
+        if (res.Exito)
+        {
+            mensajeExito = $"Producto '{productoAEliminar.Nombre}' eliminado.";
+            productoAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+            productoAEliminar = null;
+        }
+        eliminando = false;
+    }
+}

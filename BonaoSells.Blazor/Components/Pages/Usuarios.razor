@@ -1,0 +1,311 @@
+@page "/usuarios"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Usuarios y Roles - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Usuarios y Roles</h1>
+        <p class="erp-page-subtitle">Administra cuentas de acceso, estado activo/inactivo, contraseñas y rol según el cargo del empleado</p>
+    </div>
+    <button class="btn btn-primary" @onclick="AbrirCrearModal">+ Nuevo Usuario</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+@if (cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Empleado</th>
+                        <th>Rol / Cargo</th>
+                        <th>Correo</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (usuarios.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No hay usuarios registrados.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var u in usuarios)
+                        {
+                            var emp = empleados.FirstOrDefault(e => e.EmpleadoId == u.EmpleadoId);
+                            <tr>
+                                <td class="fw-semibold">@u.NombreUsuario</td>
+                                <td>@(emp?.NombreCompleto ?? $"Empleado #{u.EmpleadoId}")</td>
+                                <td><span class="badge bg-info-subtle text-dark">@(emp?.Cargo ?? "Sin cargo")</span></td>
+                                <td class="small text-muted">@(emp?.Email ?? "-")</td>
+                                <td>
+                                    <span class="badge @(u.Activo ? "bg-success" : "bg-secondary")">
+                                        @(u.Activo ? "Activo" : "Inactivo")
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-secondary btn-sm me-1" @onclick="() => AbrirCambiarContrasena(u)">Contraseña</button>
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarModal(u)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => usuarioAEliminar = u">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editando ? "Editar Usuario" : "Nuevo Usuario")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarFormulario = false"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(errorFormulario))
+                    {
+                        <div class="alert alert-danger py-2">@errorFormulario</div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Empleado asociado *</label>
+                        <select class="form-select" @bind="formModel.EmpleadoId">
+                            <option value="0">-- Seleccione empleado --</option>
+                            @foreach (var e in empleados)
+                            {
+                                <option value="@e.EmpleadoId">@e.NombreCompleto (@(e.Cargo ?? "Sin cargo"))</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nombre de usuario *</label>
+                        <input type="text" class="form-control" @bind="formModel.NombreUsuario" />
+                    </div>
+                    @if (!editando)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Contraseña *</label>
+                            <input type="password" class="form-control" @bind="contrasenaNueva" />
+                        </div>
+                    }
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="chkActivoUsuario" @bind="formModel.Activo" />
+                        <label class="form-check-label fw-semibold" for="chkActivoUsuario">Usuario activo</label>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarFormulario = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarUsuarioAsync" disabled="@guardando">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (usuarioContrasena != null)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Cambiar contraseña: @usuarioContrasena.NombreUsuario</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => usuarioContrasena = null"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label fw-semibold">Nueva contraseña *</label>
+                    <input type="password" class="form-control" @bind="nuevaContrasenaCambio" />
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => usuarioContrasena = null">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="ConfirmarCambioContrasenaAsync" disabled="@guardando">Actualizar contraseña</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(usuarioAEliminar != null)"
+              Titulo="Eliminar usuario"
+              Mensaje="@($"¿Está seguro de eliminar el usuario '{usuarioAEliminar?.NombreUsuario}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarAsync"
+              OnCancelar="() => usuarioAEliminar = null" />
+
+@code {
+    private bool cargando = true;
+    private bool guardando;
+    private bool mostrarFormulario;
+    private bool editando;
+    private string? mensajeError;
+    private string? mensajeExito;
+    private string? errorFormulario;
+
+    private List<UsuarioModel> usuarios = [];
+    private List<EmpleadoModel> empleados = [];
+    private UsuarioModel formModel = new();
+    private string contrasenaNueva = string.Empty;
+
+    private UsuarioModel? usuarioContrasena;
+    private string nuevaContrasenaCambio = string.Empty;
+    private UsuarioModel? usuarioAEliminar;
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tUsr = Api.GetListAsync<UsuarioModel>("api/usuarios");
+        var tEmp = Api.GetListAsync<EmpleadoModel>("api/empleados");
+        await Task.WhenAll(tUsr, tEmp);
+
+        usuarios = tUsr.Result.Data ?? [];
+        empleados = tEmp.Result.Data ?? [];
+        mensajeError = tUsr.Result.MensajeError ?? tEmp.Result.MensajeError;
+        cargando = false;
+    }
+
+    private void AbrirCrearModal()
+    {
+        editando = false;
+        errorFormulario = null;
+        contrasenaNueva = string.Empty;
+        formModel = new UsuarioModel
+        {
+            EmpleadoId = empleados.FirstOrDefault()?.EmpleadoId ?? 0,
+            Activo = true
+        };
+        mostrarFormulario = true;
+    }
+
+    private void AbrirEditarModal(UsuarioModel u)
+    {
+        editando = true;
+        errorFormulario = null;
+        formModel = new UsuarioModel
+        {
+            UsuarioId = u.UsuarioId,
+            EmpleadoId = u.EmpleadoId,
+            NombreUsuario = u.NombreUsuario,
+            Activo = u.Activo
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarUsuarioAsync()
+    {
+        errorFormulario = null;
+        if (formModel.EmpleadoId <= 0 || string.IsNullOrWhiteSpace(formModel.NombreUsuario))
+        {
+            errorFormulario = "Debe seleccionar un empleado y especificar el nombre de usuario.";
+            return;
+        }
+        if (!editando && string.IsNullOrWhiteSpace(contrasenaNueva))
+        {
+            errorFormulario = "La contraseña es obligatoria para crear el usuario.";
+            return;
+        }
+
+        guardando = true;
+        if (editando)
+        {
+            var res = await Api.PutAsync($"api/usuarios/{formModel.UsuarioId}", formModel);
+            if (res.Exito)
+            {
+                mensajeExito = "Usuario actualizado correctamente.";
+                mostrarFormulario = false;
+                await CargarDatosAsync();
+            }
+            else
+            {
+                errorFormulario = res.MensajeError;
+            }
+        }
+        else
+        {
+            var req = new CrearUsuarioModel
+            {
+                Usuario = formModel,
+                Contrasena = contrasenaNueva
+            };
+            var res = await Api.PostAsync<CrearUsuarioModel, UsuarioModel>("api/usuarios", req);
+            if (res.Exito)
+            {
+                mensajeExito = "Usuario creado correctamente.";
+                mostrarFormulario = false;
+                await CargarDatosAsync();
+            }
+            else
+            {
+                errorFormulario = res.MensajeError;
+            }
+        }
+        guardando = false;
+    }
+
+    private void AbrirCambiarContrasena(UsuarioModel u)
+    {
+        usuarioContrasena = u;
+        nuevaContrasenaCambio = string.Empty;
+    }
+
+    private async Task ConfirmarCambioContrasenaAsync()
+    {
+        if (usuarioContrasena == null) return;
+        if (string.IsNullOrWhiteSpace(nuevaContrasenaCambio))
+        {
+            mensajeError = "La nueva contraseña no puede estar vacía.";
+            return;
+        }
+
+        guardando = true;
+        var res = await Api.PatchAsync($"api/usuarios/{usuarioContrasena.UsuarioId}/contrasena", new CambiarContrasenaModel
+        {
+            NuevaContrasena = nuevaContrasenaCambio
+        });
+        if (res.Exito)
+        {
+            mensajeExito = $"Contraseña de '{usuarioContrasena.NombreUsuario}' actualizada.";
+            usuarioContrasena = null;
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+        }
+        guardando = false;
+    }
+
+    private async Task ConfirmarEliminarAsync()
+    {
+        if (usuarioAEliminar == null) return;
+        guardando = true;
+        var res = await Api.DeleteAsync($"api/usuarios/{usuarioAEliminar.UsuarioId}");
+        if (res.Exito)
+        {
+            mensajeExito = "Usuario eliminado.";
+            usuarioAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+            usuarioAEliminar = null;
+        }
+        guardando = false;
+    }
+}

@@ -1,0 +1,174 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using BonaoSells.Blazor.Services
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject IAuthApiService AuthApiService
+@inject NavigationManager Navigation
+
+<PageTitle>Iniciar sesión</PageTitle>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5 col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h2 class="card-title text-center mb-4">Iniciar sesión</h2>
+
+                    @if (!string.IsNullOrWhiteSpace(mensajeError))
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            @mensajeError
+                        </div>
+                    }
+
+                    <EditForm Model="Input" FormName="loginForm" OnValidSubmit="IniciarSesionAsync" OnInvalidSubmit="MostrarErrorValidacion" method="post">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label for="usuarioOCorreo" class="form-label">Usuario o correo electrónico</label>
+                            <InputText id="usuarioOCorreo" class="form-control" @bind-Value="Input.UsuarioOCorreo" autocomplete="username" placeholder="Ingrese su usuario o correo" />
+                            <ValidationMessage For="() => Input.UsuarioOCorreo" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="contrasena" class="form-label">Contraseña</label>
+                            <InputText id="contrasena" type="password" class="form-control" @bind-Value="Input.Contrasena" autocomplete="current-password" placeholder="Ingrese su contraseña" />
+                            <ValidationMessage For="() => Input.Contrasena" class="text-danger small" />
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">Iniciar sesión</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private LoginInputModel Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    private string? mensajeError;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new LoginInputModel();
+
+        if (HttpContext?.User?.Identity?.IsAuthenticated == true)
+        {
+            Redirigir(ObtenerRutaSegura(ReturnUrl));
+        }
+    }
+
+    private void MostrarErrorValidacion()
+    {
+        mensajeError = "Por favor complete todos los campos obligatorios.";
+    }
+
+    private async Task IniciarSesionAsync()
+    {
+        Input ??= new LoginInputModel();
+
+        if (string.IsNullOrWhiteSpace(Input.UsuarioOCorreo) || string.IsNullOrWhiteSpace(Input.Contrasena))
+        {
+            mensajeError = "Debe ingresar el usuario o correo electrónico y la contraseña.";
+            return;
+        }
+
+        var resultado = await AuthApiService.LoginAsync(Input.UsuarioOCorreo, Input.Contrasena);
+
+        if (!resultado.Exito || resultado.Usuario == null)
+        {
+            mensajeError = string.IsNullOrWhiteSpace(resultado.MensajeError)
+                ? "Usuario o contraseña incorrectos."
+                : resultado.MensajeError;
+            return;
+        }
+
+        if (HttpContext == null)
+        {
+            mensajeError = "No fue posible establecer la sesión HTTP.";
+            return;
+        }
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, resultado.Usuario.UsuarioId.ToString()),
+            new(ClaimTypes.Name, resultado.Usuario.NombreUsuario),
+            new("EmpleadoId", resultado.Usuario.EmpleadoId.ToString()),
+            new("NombreCompleto", resultado.NombreCompleto ?? resultado.Usuario.NombreUsuario)
+        };
+
+        if (!string.IsNullOrWhiteSpace(resultado.Email))
+        {
+            claims.Add(new Claim(ClaimTypes.Email, resultado.Email));
+        }
+
+        if (!string.IsNullOrWhiteSpace(resultado.Cargo))
+        {
+            claims.Add(new Claim(ClaimTypes.Role, resultado.Cargo));
+        }
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
+            {
+                IsPersistent = true,
+                AllowRefresh = true,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8)
+            });
+
+        Redirigir(ObtenerRutaSegura(ReturnUrl));
+    }
+
+    private void Redirigir(string destino)
+    {
+        if (HttpContext != null && !HttpContext.Response.HasStarted)
+        {
+            HttpContext.Response.Redirect(destino);
+            return;
+        }
+
+        Navigation.NavigateTo(destino, forceLoad: true);
+    }
+
+    private static string ObtenerRutaSegura(string? returnUrl)
+    {
+        if (string.IsNullOrWhiteSpace(returnUrl))
+            return "/";
+
+        if (returnUrl.StartsWith('/') &&
+            !returnUrl.StartsWith("//", StringComparison.Ordinal) &&
+            !returnUrl.StartsWith("/\\", StringComparison.Ordinal) &&
+            !returnUrl.StartsWith("/login", StringComparison.OrdinalIgnoreCase))
+        {
+            return returnUrl;
+        }
+
+        return "/";
+    }
+
+    private sealed class LoginInputModel
+    {
+        [Required(ErrorMessage = "El usuario o correo electrónico es obligatorio.")]
+        public string UsuarioOCorreo { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "La contraseña es obligatoria.")]
+        public string Contrasena { get; set; } = string.Empty;
+    }
+}

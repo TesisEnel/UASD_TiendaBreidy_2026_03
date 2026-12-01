@@ -1,0 +1,26 @@
+@if (!string.IsNullOrWhiteSpace(MensajeError))
+{
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <strong>Error:</strong> @MensajeError
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="LimpiarError"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(MensajeExito))
+{
+    <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        @MensajeExito
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="LimpiarExito"></button>
+    </div>
+}
+
+@code {
+    [Parameter] public string? MensajeError { get; set; }
+    [Parameter] public EventCallback<string?> MensajeErrorChanged { get; set; }
+
+    [Parameter] public string? MensajeExito { get; set; }
+    [Parameter] public EventCallback<string?> MensajeExitoChanged { get; set; }
+
+    private Task LimpiarError() => MensajeErrorChanged.InvokeAsync(null);
+    private Task LimpiarExito() => MensajeExitoChanged.InvokeAsync(null);
+}

@@ -1,0 +1,421 @@
+@page "/categorias"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Categorías y Marcas - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Categorías y Marcas</h1>
+        <p class="erp-page-subtitle">Organiza las categorías y marcas del catálogo y consulta sus productos asociados</p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (tabActiva == "categorias")
+        {
+            <button class="btn btn-primary" @onclick="AbrirCrearCategoria">+ Nueva Categoría</button>
+        }
+        else
+        {
+            <button class="btn btn-primary" @onclick="AbrirCrearMarca">+ Nueva Marca</button>
+        }
+    </div>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <button class="nav-link @(tabActiva == "categorias" ? "active fw-semibold" : "")" @onclick='() => tabActiva = "categorias"'>
+            Categorías (@categorias.Count)
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link @(tabActiva == "marcas" ? "active fw-semibold" : "")" @onclick='() => tabActiva = "marcas"'>
+            Marcas (@marcas.Count)
+        </button>
+    </li>
+</ul>
+
+@if (cargando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+}
+else if (tabActiva == "categorias")
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th class="text-center">Productos</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (categorias.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">No hay categorías registradas.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var cat in categorias)
+                        {
+                            var count = productos.Count(p => p.CategoriaId == cat.CategoriaId);
+                            <tr>
+                                <td class="text-muted">#@cat.CategoriaId</td>
+                                <td class="fw-semibold">@cat.Nombre</td>
+                                <td class="text-muted">@(string.IsNullOrWhiteSpace(cat.Descripcion) ? "-" : cat.Descripcion)</td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary-subtle text-primary">@count</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-info btn-sm me-1" @onclick="() => categoriaProductosModal = cat">Ver productos</button>
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarCategoria(cat)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarEliminarCategoria(cat)">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>País de Origen</th>
+                        <th>Sitio Web</th>
+                        <th class="text-center">Productos</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (marcas.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No hay marcas registradas.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var m in marcas)
+                        {
+                            var count = productos.Count(p => p.MarcaId == m.MarcaId);
+                            <tr>
+                                <td class="text-muted">#@m.MarcaId</td>
+                                <td class="fw-semibold">@m.Nombre</td>
+                                <td>@(m.PaisOrigen ?? "-")</td>
+                                <td class="small text-muted">@(m.SitioWeb ?? "-")</td>
+                                <td class="text-center">
+                                    <span class="badge bg-secondary-subtle text-dark">@count</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarMarca(m)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarEliminarMarca(m)">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- Modal Categoría -->
+@if (mostrarFormCategoria)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editandoCategoria ? "Editar Categoría" : "Nueva Categoría")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarFormCategoria = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nombre *</label>
+                        <input type="text" class="form-control" @bind="catForm.Nombre" />
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Descripción</label>
+                        <textarea class="form-control" rows="3" @bind="catForm.Descripcion"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarFormCategoria = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarCategoriaAsync" disabled="@guardando">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal Marca -->
+@if (mostrarFormMarca)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editandoMarca ? "Editar Marca" : "Nueva Marca")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarFormMarca = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nombre *</label>
+                        <input type="text" class="form-control" @bind="marcaForm.Nombre" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">País de origen</label>
+                        <input type="text" class="form-control" @bind="marcaForm.PaisOrigen" />
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Sitio web</label>
+                        <input type="text" class="form-control" @bind="marcaForm.SitioWeb" placeholder="https://..." />
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarFormMarca = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarMarcaAsync" disabled="@guardando">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal Productos asociados a Categoría -->
+@if (categoriaProductosModal != null)
+{
+    var asociados = productos.Where(p => p.CategoriaId == categoriaProductosModal.CategoriaId).ToList();
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Productos en categoría: @categoriaProductosModal.Nombre</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => categoriaProductosModal = null"></button>
+                </div>
+                <div class="modal-body">
+                    @if (asociados.Count == 0)
+                    {
+                        <p class="text-muted mb-0">No hay productos asociados a esta categoría.</p>
+                    }
+                    else
+                    {
+                        <table class="table table-sm erp-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Nombre</th>
+                                    <th class="text-end">Precio</th>
+                                    <th class="text-end">Stock</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in asociados)
+                                {
+                                    <tr>
+                                        <td>@(p.Sku ?? "-")</td>
+                                        <td class="fw-semibold">@p.Nombre</td>
+                                        <td class="text-end">@p.Precio.ToString("C2")</td>
+                                        <td class="text-end">@(p.Stock ?? 0)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" @onclick="() => categoriaProductosModal = null">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(categoriaAEliminar != null)"
+              Titulo="Eliminar categoría"
+              Mensaje="@($"¿Está seguro de eliminar la categoría '{categoriaAEliminar?.Nombre}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarCategoriaAsync"
+              OnCancelar="() => categoriaAEliminar = null" />
+
+<ConfirmModal Visible="@(marcaAEliminar != null)"
+              Titulo="Eliminar marca"
+              Mensaje="@($"¿Está seguro de eliminar la marca '{marcaAEliminar?.Nombre}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarMarcaAsync"
+              OnCancelar="() => marcaAEliminar = null" />
+
+@code {
+    private string tabActiva = "categorias";
+    private bool cargando = true;
+    private bool guardando;
+    private string? mensajeError;
+    private string? mensajeExito;
+
+    private List<CategoriaModel> categorias = [];
+    private List<MarcaModel> marcas = [];
+    private List<ProductoModel> productos = [];
+
+    private bool mostrarFormCategoria;
+    private bool editandoCategoria;
+    private CategoriaModel catForm = new();
+    private CategoriaModel? categoriaProductosModal;
+    private CategoriaModel? categoriaAEliminar;
+
+    private bool mostrarFormMarca;
+    private bool editandoMarca;
+    private MarcaModel marcaForm = new();
+    private MarcaModel? marcaAEliminar;
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tCat = Api.GetListAsync<CategoriaModel>("api/categorias");
+        var tMar = Api.GetListAsync<MarcaModel>("api/marcas");
+        var tPro = Api.GetListAsync<ProductoModel>("api/productos");
+        await Task.WhenAll(tCat, tMar, tPro);
+
+        categorias = tCat.Result.Data ?? [];
+        marcas = tMar.Result.Data ?? [];
+        productos = tPro.Result.Data ?? [];
+        mensajeError = tCat.Result.MensajeError ?? tMar.Result.MensajeError;
+        cargando = false;
+    }
+
+    private void AbrirCrearCategoria()
+    {
+        editandoCategoria = false;
+        catForm = new CategoriaModel();
+        mostrarFormCategoria = true;
+    }
+
+    private void AbrirEditarCategoria(CategoriaModel c)
+    {
+        editandoCategoria = true;
+        catForm = new CategoriaModel { CategoriaId = c.CategoriaId, Nombre = c.Nombre, Descripcion = c.Descripcion };
+        mostrarFormCategoria = true;
+    }
+
+    private async Task GuardarCategoriaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(catForm.Nombre))
+        {
+            mensajeError = "El nombre de la categoría es obligatorio.";
+            return;
+        }
+        guardando = true;
+        var ok = editandoCategoria
+            ? (await Api.PutAsync($"api/categorias/{catForm.CategoriaId}", catForm)).Exito
+            : (await Api.PostAsync<CategoriaModel, CategoriaModel>("api/categorias", catForm)).Exito;
+
+        if (ok)
+        {
+            mensajeExito = editandoCategoria ? "Categoría actualizada." : "Categoría creada.";
+            mostrarFormCategoria = false;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = "No se pudo guardar la categoría.";
+        }
+        guardando = false;
+    }
+
+    private void SolicitarEliminarCategoria(CategoriaModel c) => categoriaAEliminar = c;
+
+    private async Task ConfirmarEliminarCategoriaAsync()
+    {
+        if (categoriaAEliminar == null) return;
+        guardando = true;
+        var res = await Api.DeleteAsync($"api/categorias/{categoriaAEliminar.CategoriaId}");
+        if (res.Exito)
+        {
+            mensajeExito = "Categoría eliminada.";
+            categoriaAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError ?? "No se pudo eliminar (verifique que no tenga productos asociados).";
+            categoriaAEliminar = null;
+        }
+        guardando = false;
+    }
+
+    private void AbrirCrearMarca()
+    {
+        editandoMarca = false;
+        marcaForm = new MarcaModel();
+        mostrarFormMarca = true;
+    }
+
+    private void AbrirEditarMarca(MarcaModel m)
+    {
+        editandoMarca = true;
+        marcaForm = new MarcaModel { MarcaId = m.MarcaId, Nombre = m.Nombre, PaisOrigen = m.PaisOrigen, SitioWeb = m.SitioWeb };
+        mostrarFormMarca = true;
+    }
+
+    private async Task GuardarMarcaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(marcaForm.Nombre))
+        {
+            mensajeError = "El nombre de la marca es obligatorio.";
+            return;
+        }
+        guardando = true;
+        var ok = editandoMarca
+            ? (await Api.PutAsync($"api/marcas/{marcaForm.MarcaId}", marcaForm)).Exito
+            : (await Api.PostAsync<MarcaModel, MarcaModel>("api/marcas", marcaForm)).Exito;
+
+        if (ok)
+        {
+            mensajeExito = editandoMarca ? "Marca actualizada." : "Marca creada.";
+            mostrarFormMarca = false;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = "No se pudo guardar la marca.";
+        }
+        guardando = false;
+    }
+
+    private void SolicitarEliminarMarca(MarcaModel m) => marcaAEliminar = m;
+
+    private async Task ConfirmarEliminarMarcaAsync()
+    {
+        if (marcaAEliminar == null) return;
+        guardando = true;
+        var res = await Api.DeleteAsync($"api/marcas/{marcaAEliminar.MarcaId}");
+        if (res.Exito)
+        {
+            mensajeExito = "Marca eliminada.";
+            marcaAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError ?? "No se pudo eliminar la marca.";
+            marcaAEliminar = null;
+        }
+        guardando = false;
+    }
+}

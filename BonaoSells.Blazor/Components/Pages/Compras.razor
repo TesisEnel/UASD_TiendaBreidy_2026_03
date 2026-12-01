@@ -1,0 +1,581 @@
+@page "/compras"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Compras - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Compras</h1>
+        <p class="erp-page-subtitle">Historial de compras a proveedores, registro con cálculo automático y control de estado</p>
+    </div>
+    <button class="btn btn-primary" @onclick="AbrirNuevaCompra">+ Nueva Compra</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+<div class="erp-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold text-muted">Buscar por #Compra o Proveedor</label>
+            <input type="text" class="form-control" placeholder="Ej. 12 o nombre de proveedor..." @bind="busqueda" @bind:event="oninput" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Filtrar por estado</label>
+            <select class="form-select" @bind="filtroEstado">
+                <option value="">Todos los estados</option>
+                <option value="Pendiente">Pendiente</option>
+                <option value="Recibida">Recibida</option>
+                <option value="Cancelada">Cancelada</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button class="btn btn-outline-secondary" @onclick="LimpiarFiltros">Limpiar</button>
+        </div>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>#Compra</th>
+                        <th>Proveedor</th>
+                        <th>Empleado</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (ComprasFiltradas.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">No hay compras registradas.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var c in ComprasFiltradas)
+                        {
+                            <tr>
+                                <td class="fw-semibold">#@c.CompraId</td>
+                                <td>@ObtenerNombreProveedor(c.ProveedorId)</td>
+                                <td>@ObtenerNombreEmpleado(c.EmpleadoId)</td>
+                                <td class="small text-muted">@(c.Fecha?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                <td>
+                                    <span class="badge @ObtenerClaseEstado(c.Estado)">@(c.Estado ?? "Pendiente")</span>
+                                </td>
+                                <td class="text-end fw-bold">@c.Total.ToString("C2")</td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-info btn-sm me-1" @onclick="() => compraDetalle = c">Detalles</button>
+                                    @if (!string.Equals(c.Estado, "Recibida", StringComparison.OrdinalIgnoreCase) &&
+                                         !string.Equals(c.Estado, "Cancelada", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <button class="btn btn-outline-success btn-sm me-1" @onclick='() => SolicitarCambioEstado(c, "Recibida")'>Recibir</button>
+                                        <button class="btn btn-outline-warning btn-sm me-1" @onclick='() => SolicitarCambioEstado(c, "Cancelada")'>Cancelar</button>
+                                    }
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => compraAEliminar = c">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- Modal Nueva Compra -->
+@if (mostrarNuevaCompra)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Registrar Nueva Compra</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarNuevaCompra = false" disabled="@guardando"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(errorFormulario))
+                    {
+                        <div class="alert alert-danger py-2">@errorFormulario</div>
+                    }
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Proveedor *</label>
+                            <select class="form-select" @bind="nuevaCompra.ProveedorId">
+                                <option value="0">-- Seleccione proveedor --</option>
+                                @foreach (var p in proveedores)
+                                {
+                                    <option value="@p.ProveedorId">@p.NombreEmpresa</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Empleado responsable *</label>
+                            <select class="form-select" @bind="nuevaCompra.EmpleadoId">
+                                <option value="0">-- Seleccione empleado --</option>
+                                @foreach (var e in empleados)
+                                {
+                                    <option value="@e.EmpleadoId">@e.NombreCompleto</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Estado inicial</label>
+                            <select class="form-select" @bind="nuevaCompra.Estado">
+                                <option value="Pendiente">Pendiente</option>
+                                <option value="Recibida">Recibida</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (string.Equals(nuevaCompra.Estado, "Recibida", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="chkActualizarStock" @bind="actualizarStockAlRecibir" />
+                            <label class="form-check-label small" for="chkActualizarStock">
+                                Incrementar automáticamente el stock de los productos al guardar como Recibida
+                            </label>
+                        </div>
+                    }
+
+                    <div class="border rounded p-3 bg-light mb-3">
+                        <h6 class="fw-bold mb-2">Agregar producto a la compra</h6>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-5">
+                                <label class="form-label small">Producto</label>
+                                <select class="form-select form-select-sm" value="@lineaProductoId" @onchange="OnProductoLineaChanged">
+                                    <option value="0">-- Seleccione producto --</option>
+                                    @foreach (var prod in productos)
+                                    {
+                                        <option value="@prod.ProductoId">@prod.Nombre (@(prod.Sku ?? "S/SKU")) - Stock: @(prod.Stock ?? 0)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small">Cantidad</label>
+                                <input type="number" min="1" class="form-control form-control-sm" @bind="lineaCantidad" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small">Costo Unitario</label>
+                                <input type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="lineaCosto" />
+                            </div>
+                            <div class="col-md-2 d-grid">
+                                <button type="button" class="btn btn-success btn-sm" @onclick="AgregarLinea">+ Agregar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm erp-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th class="text-end">Cantidad</th>
+                                    <th class="text-end">Costo Unitario</th>
+                                    <th class="text-end">Subtotal</th>
+                                    <th class="text-end">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (lineasNuevaCompra.Count == 0)
+                                {
+                                    <tr><td colspan="5" class="text-center text-muted py-3">Agregue al menos un producto a la compra.</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var l in lineasNuevaCompra)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@ObtenerNombreProducto(l.ProductoId)</td>
+                                            <td class="text-end">@l.Cantidad</td>
+                                            <td class="text-end">@l.CostoUnitario.ToString("C2")</td>
+                                            <td class="text-end fw-semibold">@l.Subtotal.ToString("C2")</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-danger btn-sm py-0" @onclick="() => lineasNuevaCompra.Remove(l)">Quitar</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th colspan="3" class="text-end">TOTAL DE LA COMPRA:</th>
+                                    <th class="text-end fs-5 text-primary">@TotalNuevaCompra.ToString("C2")</th>
+                                    <th></th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarNuevaCompra = false" disabled="@guardando">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarCompraAsync" disabled="@guardando">
+                        @(guardando ? "Registrando..." : "Registrar Compra")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal Detalles de Compra -->
+@if (compraDetalle != null)
+{
+    var detallesActuales = detalles.Where(d => d.CompraId == compraDetalle.CompraId).ToList();
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Detalles de Compra #@compraDetalle.CompraId</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => compraDetalle = null"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6"><strong>Proveedor:</strong> @ObtenerNombreProveedor(compraDetalle.ProveedorId)</div>
+                        <div class="col-md-6"><strong>Empleado:</strong> @ObtenerNombreEmpleado(compraDetalle.EmpleadoId)</div>
+                        <div class="col-md-6"><strong>Fecha:</strong> @(compraDetalle.Fecha?.ToString("dd/MM/yyyy HH:mm") ?? "-")</div>
+                        <div class="col-md-6"><strong>Estado:</strong> <span class="badge @ObtenerClaseEstado(compraDetalle.Estado)">@(compraDetalle.Estado ?? "-")</span></div>
+                    </div>
+                    <table class="table table-sm erp-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-end">Cantidad</th>
+                                <th class="text-end">Costo Unitario</th>
+                                <th class="text-end">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (detallesActuales.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3">Sin detalles registrados.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var d in detallesActuales)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@ObtenerNombreProducto(d.ProductoId)</td>
+                                        <td class="text-end">@(d.Cantidad ?? 0)</td>
+                                        <td class="text-end">@d.CostoUnitario.ToString("C2")</td>
+                                        <td class="text-end fw-semibold">@d.Subtotal.ToString("C2")</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="3" class="text-end">Total:</th>
+                                <th class="text-end fs-6 text-primary">@compraDetalle.Total.ToString("C2")</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" @onclick="() => compraDetalle = null">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(compraParaCambioEstado != null)"
+              Titulo="Actualizar estado de compra"
+              Mensaje="@($"¿Desea cambiar el estado de la compra #{compraParaCambioEstado?.CompraId} a '{nuevoEstadoSolicitado}'?")"
+              TextoConfirmar="Confirmar cambio"
+              EsPeligroso="@(nuevoEstadoSolicitado == "Cancelada")"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarCambioEstadoAsync"
+              OnCancelar="() => compraParaCambioEstado = null" />
+
+<ConfirmModal Visible="@(compraAEliminar != null)"
+              Titulo="Eliminar compra"
+              Mensaje="@($"¿Está seguro de eliminar la compra #{compraAEliminar?.CompraId} y sus detalles?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarCompraAsync"
+              OnCancelar="() => compraAEliminar = null" />
+
+@code {
+    private bool cargando = true;
+    private bool guardando;
+    private bool mostrarNuevaCompra;
+    private bool actualizarStockAlRecibir = true;
+    private string? mensajeError;
+    private string? mensajeExito;
+    private string? errorFormulario;
+
+    private string busqueda = string.Empty;
+    private string filtroEstado = string.Empty;
+
+    private List<CompraModel> compras = [];
+    private List<CompraDetalleModel> detalles = [];
+    private List<ProveedorModel> proveedores = [];
+    private List<EmpleadoModel> empleados = [];
+    private List<ProductoModel> productos = [];
+
+    private CompraModel nuevaCompra = new();
+    private List<CompraDetalleModel> lineasNuevaCompra = [];
+    private int lineaProductoId;
+    private int lineaCantidad = 1;
+    private decimal lineaCosto;
+
+    private CompraModel? compraDetalle;
+    private CompraModel? compraParaCambioEstado;
+    private string nuevoEstadoSolicitado = string.Empty;
+    private CompraModel? compraAEliminar;
+
+    private decimal TotalNuevaCompra => lineasNuevaCompra.Sum(l => l.Subtotal);
+
+    private List<CompraModel> ComprasFiltradas => compras
+        .Where(c =>
+        {
+            if (!string.IsNullOrWhiteSpace(filtroEstado) && !string.Equals(c.Estado, filtroEstado, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!string.IsNullOrWhiteSpace(busqueda))
+            {
+                var term = busqueda.Trim();
+                var prov = ObtenerNombreProveedor(c.ProveedorId);
+                if (!c.CompraId.ToString().Contains(term) && !prov.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            return true;
+        })
+        .OrderByDescending(c => c.Fecha)
+        .ThenByDescending(c => c.CompraId)
+        .ToList();
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tComp = Api.GetListAsync<CompraModel>("api/compras");
+        var tDet = Api.GetListAsync<CompraDetalleModel>("api/compradetalles");
+        var tProv = Api.GetListAsync<ProveedorModel>("api/proveedores");
+        var tEmp = Api.GetListAsync<EmpleadoModel>("api/empleados");
+        var tProd = Api.GetListAsync<ProductoModel>("api/productos");
+        await Task.WhenAll(tComp, tDet, tProv, tEmp, tProd);
+
+        compras = tComp.Result.Data ?? [];
+        detalles = tDet.Result.Data ?? [];
+        proveedores = tProv.Result.Data ?? [];
+        empleados = tEmp.Result.Data ?? [];
+        productos = tProd.Result.Data ?? [];
+        mensajeError = tComp.Result.MensajeError ?? tProv.Result.MensajeError;
+        cargando = false;
+    }
+
+    private string ObtenerNombreProveedor(int id) =>
+        proveedores.FirstOrDefault(p => p.ProveedorId == id)?.NombreEmpresa ?? $"Proveedor #{id}";
+
+    private string ObtenerNombreEmpleado(int id) =>
+        empleados.FirstOrDefault(e => e.EmpleadoId == id)?.NombreCompleto ?? $"Empleado #{id}";
+
+    private string ObtenerNombreProducto(int id) =>
+        productos.FirstOrDefault(p => p.ProductoId == id)?.Nombre ?? $"Producto #{id}";
+
+    private static string ObtenerClaseEstado(string? estado) => estado?.ToLowerInvariant() switch
+    {
+        "recibida" or "completada" => "bg-success",
+        "cancelada" => "bg-danger",
+        _ => "bg-warning text-dark"
+    };
+
+    private void LimpiarFiltros()
+    {
+        busqueda = string.Empty;
+        filtroEstado = string.Empty;
+    }
+
+    private void AbrirNuevaCompra()
+    {
+        errorFormulario = null;
+        nuevaCompra = new CompraModel
+        {
+            ProveedorId = proveedores.FirstOrDefault()?.ProveedorId ?? 0,
+            EmpleadoId = empleados.FirstOrDefault()?.EmpleadoId ?? 0,
+            Fecha = DateTime.Now,
+            Estado = "Pendiente"
+        };
+        lineasNuevaCompra = [];
+        lineaProductoId = 0;
+        lineaCantidad = 1;
+        lineaCosto = 0;
+        actualizarStockAlRecibir = true;
+        mostrarNuevaCompra = true;
+    }
+
+    private void OnProductoLineaChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id))
+        {
+            lineaProductoId = id;
+            var prod = productos.FirstOrDefault(p => p.ProductoId == id);
+            if (prod != null)
+                lineaCosto = prod.Costo;
+        }
+    }
+
+    private void AgregarLinea()
+    {
+        errorFormulario = null;
+        if (lineaProductoId <= 0 || lineaCantidad <= 0 || lineaCosto < 0)
+        {
+            errorFormulario = "Seleccione un producto, una cantidad mayor a cero y un costo válido.";
+            return;
+        }
+
+        var existente = lineasNuevaCompra.FirstOrDefault(l => l.ProductoId == lineaProductoId);
+        if (existente != null)
+        {
+            existente.Cantidad = (existente.Cantidad ?? 0) + lineaCantidad;
+            existente.CostoUnitario = lineaCosto;
+            existente.Subtotal = (existente.Cantidad ?? 0) * existente.CostoUnitario;
+        }
+        else
+        {
+            lineasNuevaCompra.Add(new CompraDetalleModel
+            {
+                ProductoId = lineaProductoId,
+                Cantidad = lineaCantidad,
+                CostoUnitario = lineaCosto,
+                Subtotal = lineaCantidad * lineaCosto
+            });
+        }
+
+        lineaProductoId = 0;
+        lineaCantidad = 1;
+        lineaCosto = 0;
+    }
+
+    private async Task GuardarCompraAsync()
+    {
+        errorFormulario = null;
+        if (nuevaCompra.ProveedorId <= 0 || nuevaCompra.EmpleadoId <= 0)
+        {
+            errorFormulario = "Debe seleccionar un proveedor y un empleado responsable.";
+            return;
+        }
+        if (lineasNuevaCompra.Count == 0)
+        {
+            errorFormulario = "Debe agregar al menos un producto a la compra.";
+            return;
+        }
+
+        guardando = true;
+        nuevaCompra.Fecha = DateTime.Now;
+        nuevaCompra.Total = TotalNuevaCompra;
+
+        var resCompra = await Api.PostAsync<CompraModel, CompraModel>("api/compras", nuevaCompra);
+        if (!resCompra.Exito || resCompra.Data == null)
+        {
+            errorFormulario = resCompra.MensajeError ?? "No se pudo registrar la compra.";
+            guardando = false;
+            return;
+        }
+
+        var compraCreada = resCompra.Data;
+        foreach (var linea in lineasNuevaCompra)
+        {
+            linea.CompraId = compraCreada.CompraId;
+            await Api.PostAsync<CompraDetalleModel, CompraDetalleModel>("api/compradetalles", linea);
+
+            if (string.Equals(compraCreada.Estado, "Recibida", StringComparison.OrdinalIgnoreCase) && actualizarStockAlRecibir)
+            {
+                var prod = productos.FirstOrDefault(p => p.ProductoId == linea.ProductoId);
+                if (prod != null)
+                {
+                    prod.Stock = (prod.Stock ?? 0) + (linea.Cantidad ?? 0);
+                    await Api.PutAsync($"api/productos/{prod.ProductoId}", prod);
+                }
+            }
+        }
+
+        mensajeExito = $"Compra #{compraCreada.CompraId} registrada correctamente.";
+        mostrarNuevaCompra = false;
+        guardando = false;
+        await CargarDatosAsync();
+    }
+
+    private void SolicitarCambioEstado(CompraModel c, string estado)
+    {
+        compraParaCambioEstado = c;
+        nuevoEstadoSolicitado = estado;
+    }
+
+    private async Task ConfirmarCambioEstadoAsync()
+    {
+        if (compraParaCambioEstado == null) return;
+        guardando = true;
+
+        var estadoAnterior = compraParaCambioEstado.Estado;
+        compraParaCambioEstado.Estado = nuevoEstadoSolicitado;
+        var res = await Api.PutAsync($"api/compras/{compraParaCambioEstado.CompraId}", compraParaCambioEstado);
+
+        if (res.Exito)
+        {
+            if (string.Equals(nuevoEstadoSolicitado, "Recibida", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(estadoAnterior, "Recibida", StringComparison.OrdinalIgnoreCase))
+            {
+                var dets = detalles.Where(d => d.CompraId == compraParaCambioEstado.CompraId).ToList();
+                foreach (var d in dets)
+                {
+                    var prod = productos.FirstOrDefault(p => p.ProductoId == d.ProductoId);
+                    if (prod != null)
+                    {
+                        prod.Stock = (prod.Stock ?? 0) + (d.Cantidad ?? 0);
+                        await Api.PutAsync($"api/productos/{prod.ProductoId}", prod);
+                    }
+                }
+            }
+
+            mensajeExito = $"Compra #{compraParaCambioEstado.CompraId} marcada como {nuevoEstadoSolicitado}.";
+            compraParaCambioEstado = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            compraParaCambioEstado.Estado = estadoAnterior;
+            mensajeError = res.MensajeError;
+            compraParaCambioEstado = null;
+        }
+        guardando = false;
+    }
+
+    private async Task ConfirmarEliminarCompraAsync()
+    {
+        if (compraAEliminar == null) return;
+        guardando = true;
+
+        var dets = detalles.Where(d => d.CompraId == compraAEliminar.CompraId).ToList();
+        foreach (var d in dets)
+        {
+            await Api.DeleteAsync($"api/compradetalles/{d.CompraDetalleId}");
+        }
+
+        var res = await Api.DeleteAsync($"api/compras/{compraAEliminar.CompraId}");
+        if (res.Exito)
+        {
+            mensajeExito = $"Compra #{compraAEliminar.CompraId} eliminada.";
+            compraAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+            compraAEliminar = null;
+        }
+        guardando = false;
+    }
+}

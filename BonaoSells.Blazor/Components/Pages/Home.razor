@@ -1,7 +1,361 @@
 ﻿@page "/"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Panel Principal - BonaoSells ERP</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Panel Principal</h1>
+        <p class="erp-page-subtitle">Resumen general de operaciones, inventario y catálogos de la tienda</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="compras" class="btn btn-primary btn-sm">+ Nueva Compra</a>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="CargarDashboardAsync" disabled="@cargando">
+            Actualizar datos
+        </button>
+    </div>
+</div>
 
-Welcome to your new app.
+<AlertBanner @bind-MensajeError="mensajeError" />
+
+@if (cargando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted mt-2 mb-0">Cargando indicadores del sistema...</p>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="erp-kpi-card" style="border-left-color: #1b6ec2;">
+                <div class="erp-kpi-label">Productos Registrados</div>
+                <div class="erp-kpi-value">@productos.Count</div>
+                <div class="small text-muted mt-1">@categorias.Count categorías activas</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="erp-kpi-card" style="border-left-color: #0d9488;">
+                <div class="erp-kpi-label">Clientes</div>
+                <div class="erp-kpi-value">@clientes.Count</div>
+                <div class="small text-muted mt-1">Base de clientes registrada</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="erp-kpi-card" style="border-left-color: #6366f1;">
+                <div class="erp-kpi-label">Empleados</div>
+                <div class="erp-kpi-value">@empleados.Count</div>
+                <div class="small text-muted mt-1">@proveedores.Count proveedores activos</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="erp-kpi-card" style="border-left-color: #059669;">
+                <div class="erp-kpi-label">Compras Realizadas</div>
+                <div class="erp-kpi-value">@compras.Count</div>
+                <div class="small text-muted mt-1">Total: @compras.Sum(c => c.Total).ToString("C2")</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="erp-kpi-card" style="border-left-color: @(productosBajoInventario.Count > 0 ? "#dc2626" : "#16a34a");">
+                <div class="erp-kpi-label">Alertas de Bajo Inventario</div>
+                <div class="erp-kpi-value @(productosBajoInventario.Count > 0 ? "text-danger" : "text-success")">
+                    @productosBajoInventario.Count
+                </div>
+                <div class="small text-muted mt-1">@productosAgotados.Count agotados actualmente</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="erp-kpi-card" style="border-left-color: #f59e0b;">
+                <div class="erp-kpi-label">Unidades en Inventario</div>
+                <div class="erp-kpi-value">@productos.Sum(p => p.Stock ?? 0)</div>
+                <div class="small text-muted mt-1">Valorización costo: @productos.Sum(p => (p.Stock ?? 0) * p.Costo).ToString("C2")</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="erp-kpi-card" style="border-left-color: #0284c7;">
+                <div class="erp-kpi-label">Ventas Registradas</div>
+                <div class="erp-kpi-value">@ventas.Count</div>
+                <div class="small text-muted mt-1">Ingresos: @ventas.Sum(v => v.Total).ToString("C2")</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="erp-card p-3 h-100">
+                <h5 class="fw-bold mb-3">Productos por Categoría</h5>
+                @if (distribucionCategorias.Count == 0)
+                {
+                    <p class="text-muted mb-0">No hay productos o categorías registradas para graficar.</p>
+                }
+                else
+                {
+                    var maxCat = distribucionCategorias.Max(x => x.Cantidad);
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var item in distribucionCategorias)
+                        {
+                            var pct = maxCat > 0 ? (int)Math.Round(item.Cantidad * 100.0 / maxCat) : 0;
+                            <div>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="fw-semibold">@item.Nombre</span>
+                                    <span class="text-muted">@item.Cantidad prod. (@item.Unidades u.)</span>
+                                </div>
+                                <div class="erp-bar-track">
+                                    <div class="erp-bar-fill bg-primary" style="width: @pct%;"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="erp-card p-3 h-100">
+                <h5 class="fw-bold mb-3">Estado del Inventario y Compras</h5>
+                @{
+                    var totalProd = Math.Max(productos.Count, 1);
+                    var optimos = productos.Count(p => (p.Stock ?? 0) > (p.PuntoReorden ?? 0));
+                    var bajos = productos.Count(p => (p.Stock ?? 0) > 0 && (p.Stock ?? 0) <= (p.PuntoReorden ?? 0));
+                    var agotados = productos.Count(p => (p.Stock ?? 0) <= 0);
+                    var pctOpt = productos.Count > 0 ? Math.Round(optimos * 100.0 / totalProd, 1) : 0;
+                    var pctBaj = productos.Count > 0 ? Math.Round(bajos * 100.0 / totalProd, 1) : 0;
+                    var c1 = pctOpt;
+                    var c2 = pctOpt + pctBaj;
+                }
+                <div class="row g-3 align-items-center mb-3">
+                    <div class="col-sm-5 text-center">
+                        <svg viewBox="0 0 36 36" width="120" height="120">
+                            <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#e2e8f0" stroke-width="3.8" />
+                            @if (productos.Count > 0)
+                            {
+                                <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#16a34a" stroke-width="3.8"
+                                        stroke-dasharray="@c1.ToString(System.Globalization.CultureInfo.InvariantCulture) 100"
+                                        stroke-dashoffset="25" />
+                                <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#f59e0b" stroke-width="3.8"
+                                        stroke-dasharray="@pctBaj.ToString(System.Globalization.CultureInfo.InvariantCulture) 100"
+                                        stroke-dashoffset="@((25 - c1).ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                                <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#dc2626" stroke-width="3.8"
+                                        stroke-dasharray="@((100 - c2).ToString(System.Globalization.CultureInfo.InvariantCulture)) 100"
+                                        stroke-dashoffset="@((25 - c2).ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+                            }
+                            <text x="18" y="19.5" text-anchor="middle" font-size="6.5" font-weight="700" fill="#0f172a">@productos.Count</text>
+                        </svg>
+                    </div>
+                    <div class="col-sm-7">
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span><span class="badge bg-success me-1">&nbsp;</span> Stock óptimo</span>
+                            <strong>@optimos</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span><span class="badge bg-warning text-dark me-1">&nbsp;</span> Bajo inventario</span>
+                            <strong>@bajos</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-3">
+                            <span><span class="badge bg-danger me-1">&nbsp;</span> Agotados</span>
+                            <strong>@agotados</strong>
+                        </div>
+                        <hr class="my-2" />
+                        <div class="small text-muted">
+                            Compras por estado:
+                            @if (compras.Count == 0)
+                            {
+                                <span>Sin registros</span>
+                            }
+                            else
+                            {
+                                @foreach (var grp in compras.GroupBy(c => string.IsNullOrWhiteSpace(c.Estado) ? "Sin estado" : c.Estado!))
+                                {
+                                    <span class="badge bg-secondary-subtle text-dark me-1">@grp.Key: @grp.Count()</span>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="erp-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Productos con Bajo Inventario</h5>
+                    <a href="inventario" class="btn btn-outline-primary btn-sm">Ver inventario</a>
+                </div>
+                @if (productosBajoInventario.Count == 0)
+                {
+                    <div class="alert alert-success mb-0 py-2">Todos los productos superan su punto de reorden.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm erp-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Producto</th>
+                                    <th class="text-end">Stock</th>
+                                    <th class="text-end">Reorden</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var prod in productosBajoInventario.Take(6))
+                                {
+                                    <tr>
+                                        <td class="text-muted small">@(prod.Sku ?? "-")</td>
+                                        <td class="fw-semibold">@prod.Nombre</td>
+                                        <td class="text-end">
+                                            <span class="badge @((prod.Stock ?? 0) <= 0 ? "bg-danger" : "bg-warning text-dark")">
+                                                @(prod.Stock ?? 0)
+                                            </span>
+                                        </td>
+                                        <td class="text-end text-muted">@(prod.PuntoReorden ?? 0)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="erp-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Actividades Recientes</h5>
+                    <a href="compras" class="btn btn-outline-primary btn-sm">Ver compras</a>
+                </div>
+                @if (actividadesRecientes.Count == 0)
+                {
+                    <p class="text-muted mb-0">Aún no hay compras ni ventas registradas.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm erp-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Referencia</th>
+                                    <th>Fecha</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var act in actividadesRecientes.Take(6))
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="badge @(act.Tipo == "Compra" ? "bg-primary-subtle text-primary" : "bg-success-subtle text-success")">
+                                                @act.Tipo
+                                            </span>
+                                        </td>
+                                        <td>@act.Descripcion</td>
+                                        <td class="text-muted small">@act.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                                        <td class="text-end fw-semibold">@act.Monto.ToString("C2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool cargando = true;
+    private string? mensajeError;
+
+    private List<ProductoModel> productos = [];
+    private List<CategoriaModel> categorias = [];
+    private List<ClienteModel> clientes = [];
+    private List<EmpleadoModel> empleados = [];
+    private List<ProveedorModel> proveedores = [];
+    private List<CompraModel> compras = [];
+    private List<VentaModel> ventas = [];
+
+    private List<ProductoModel> productosBajoInventario =>
+        productos.Where(p => (p.Stock ?? 0) <= (p.PuntoReorden ?? 0)).OrderBy(p => p.Stock ?? 0).ToList();
+
+    private List<ProductoModel> productosAgotados =>
+        productos.Where(p => (p.Stock ?? 0) <= 0).ToList();
+
+    private List<(string Nombre, int Cantidad, int Unidades)> distribucionCategorias =>
+        categorias.Select(c =>
+        {
+            var prods = productos.Where(p => p.CategoriaId == c.CategoriaId).ToList();
+            return (Nombre: c.Nombre ?? $"Categoría #{c.CategoriaId}", Cantidad: prods.Count, Unidades: prods.Sum(p => p.Stock ?? 0));
+        })
+        .Where(x => x.Cantidad > 0)
+        .OrderByDescending(x => x.Cantidad)
+        .Take(6)
+        .ToList();
+
+    private List<(string Tipo, string Descripcion, DateTime Fecha, decimal Monto)> actividadesRecientes
+    {
+        get
+        {
+            var lista = new List<(string Tipo, string Descripcion, DateTime Fecha, decimal Monto)>();
+            foreach (var c in compras)
+            {
+                var prov = proveedores.FirstOrDefault(p => p.ProveedorId == c.ProveedorId)?.NombreEmpresa ?? $"Proveedor #{c.ProveedorId}";
+                lista.Add(("Compra", $"#{c.CompraId} - {prov} ({c.Estado ?? "Pendiente"})", c.Fecha ?? DateTime.MinValue, c.Total));
+            }
+            foreach (var v in ventas)
+            {
+                var cli = clientes.FirstOrDefault(c => c.ClienteId == v.ClienteId)?.NombreCompleto ?? $"Cliente #{v.ClienteId}";
+                lista.Add(("Venta", $"#{v.VentaId} - {cli}", v.Fecha, v.Total));
+            }
+            return lista.OrderByDescending(x => x.Fecha).ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDashboardAsync();
+    }
+
+    private async Task CargarDashboardAsync()
+    {
+        cargando = true;
+        mensajeError = null;
+
+        var tProd = Api.GetListAsync<ProductoModel>("api/productos");
+        var tCat = Api.GetListAsync<CategoriaModel>("api/categorias");
+        var tCli = Api.GetListAsync<ClienteModel>("api/clientes");
+        var tEmp = Api.GetListAsync<EmpleadoModel>("api/empleados");
+        var tProv = Api.GetListAsync<ProveedorModel>("api/proveedores");
+        var tComp = Api.GetListAsync<CompraModel>("api/compras");
+        var tVent = Api.GetListAsync<VentaModel>("api/ventas");
+
+        await Task.WhenAll(tProd, tCat, tCli, tEmp, tProv, tComp, tVent);
+
+        var errores = new[]
+        {
+            tProd.Result.MensajeError, tCat.Result.MensajeError, tCli.Result.MensajeError,
+            tEmp.Result.MensajeError, tProv.Result.MensajeError, tComp.Result.MensajeError, tVent.Result.MensajeError
+        }.Where(e => !string.IsNullOrWhiteSpace(e)).Distinct().ToList();
+
+        if (errores.Count > 0)
+            mensajeError = errores.First();
+
+        productos = tProd.Result.Data ?? [];
+        categorias = tCat.Result.Data ?? [];
+        clientes = tCli.Result.Data ?? [];
+        empleados = tEmp.Result.Data ?? [];
+        proveedores = tProv.Result.Data ?? [];
+        compras = tComp.Result.Data ?? [];
+        ventas = tVent.Result.Data ?? [];
+
+        cargando = false;
+    }
+}

@@ -1,0 +1,289 @@
+@page "/proveedores"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Proveedores - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Proveedores</h1>
+        <p class="erp-page-subtitle">Administra proveedores, contactos y consulta sus compras asociadas</p>
+    </div>
+    <button class="btn btn-primary" @onclick="AbrirCrearModal">+ Nuevo Proveedor</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+<div class="erp-card p-3 mb-3">
+    <input type="text" class="form-control" placeholder="Buscar proveedor por empresa o nombre de contacto..." @bind="busqueda" @bind:event="oninput" />
+</div>
+
+@if (cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Empresa</th>
+                        <th>Contacto</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th class="text-center">Compras</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (ProveedoresFiltrados.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No se encontraron proveedores.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var p in ProveedoresFiltrados)
+                        {
+                            var numCompras = compras.Count(c => c.ProveedorId == p.ProveedorId);
+                            <tr>
+                                <td class="fw-semibold">@p.NombreEmpresa</td>
+                                <td>@(p.ContactoNombre ?? "-")</td>
+                                <td>@(p.Telefono ?? "-")</td>
+                                <td class="small text-muted">@(p.Email ?? "-")</td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary-subtle text-primary">@numCompras</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-info btn-sm me-1" @onclick="() => proveedorDetalle = p">Detalles</button>
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarModal(p)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => proveedorAEliminar = p">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editando ? "Editar Proveedor" : "Nuevo Proveedor")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarFormulario = false"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(errorFormulario))
+                    {
+                        <div class="alert alert-danger py-2">@errorFormulario</div>
+                    }
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Nombre de la Empresa *</label>
+                            <input type="text" class="form-control" @bind="formModel.NombreEmpresa" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Persona de Contacto</label>
+                            <input type="text" class="form-control" @bind="formModel.ContactoNombre" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Teléfono</label>
+                            <input type="text" class="form-control" @bind="formModel.Telefono" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Correo Electrónico</label>
+                            <input type="email" class="form-control" @bind="formModel.Email" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Dirección</label>
+                            <input type="text" class="form-control" @bind="formModel.Direccion" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarFormulario = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarProveedorAsync" disabled="@guardando">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (proveedorDetalle != null)
+{
+    var comprasProv = compras.Where(c => c.ProveedorId == proveedorDetalle.ProveedorId).OrderByDescending(c => c.Fecha).ToList();
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Proveedor: @proveedorDetalle.NombreEmpresa</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => proveedorDetalle = null"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6"><strong>Contacto:</strong> @(proveedorDetalle.ContactoNombre ?? "-")</div>
+                        <div class="col-md-6"><strong>Teléfono:</strong> @(proveedorDetalle.Telefono ?? "-")</div>
+                        <div class="col-md-6"><strong>Correo:</strong> @(proveedorDetalle.Email ?? "-")</div>
+                        <div class="col-md-6"><strong>Dirección:</strong> @(proveedorDetalle.Direccion ?? "-")</div>
+                    </div>
+                    <hr />
+                    <h6 class="fw-bold">Compras relacionadas (@comprasProv.Count) — Total: @comprasProv.Sum(c => c.Total).ToString("C2")</h6>
+                    @if (comprasProv.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">Este proveedor aún no tiene compras registradas.</p>
+                    }
+                    else
+                    {
+                        <table class="table table-sm erp-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>#Compra</th>
+                                    <th>Fecha</th>
+                                    <th>Estado</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in comprasProv)
+                                {
+                                    <tr>
+                                        <td>#@c.CompraId</td>
+                                        <td>@(c.Fecha?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                        <td><span class="badge bg-secondary-subtle text-dark">@(c.Estado ?? "-")</span></td>
+                                        <td class="text-end fw-semibold">@c.Total.ToString("C2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" @onclick="() => proveedorDetalle = null">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(proveedorAEliminar != null)"
+              Titulo="Eliminar proveedor"
+              Mensaje="@($"¿Está seguro de eliminar el proveedor '{proveedorAEliminar?.NombreEmpresa}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarAsync"
+              OnCancelar="() => proveedorAEliminar = null" />
+
+@code {
+    private bool cargando = true;
+    private bool guardando;
+    private bool mostrarFormulario;
+    private bool editando;
+    private string? mensajeError;
+    private string? mensajeExito;
+    private string? errorFormulario;
+    private string busqueda = string.Empty;
+
+    private List<ProveedorModel> proveedores = [];
+    private List<CompraModel> compras = [];
+    private ProveedorModel formModel = new();
+    private ProveedorModel? proveedorDetalle;
+    private ProveedorModel? proveedorAEliminar;
+
+    private List<ProveedorModel> ProveedoresFiltrados => string.IsNullOrWhiteSpace(busqueda)
+        ? proveedores
+        : proveedores.Where(p =>
+            p.NombreEmpresa?.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) == true ||
+            p.ContactoNombre?.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) == true).ToList();
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tProv = Api.GetListAsync<ProveedorModel>("api/proveedores");
+        var tComp = Api.GetListAsync<CompraModel>("api/compras");
+        await Task.WhenAll(tProv, tComp);
+
+        proveedores = tProv.Result.Data ?? [];
+        compras = tComp.Result.Data ?? [];
+        mensajeError = tProv.Result.MensajeError ?? tComp.Result.MensajeError;
+        cargando = false;
+    }
+
+    private void AbrirCrearModal()
+    {
+        editando = false;
+        errorFormulario = null;
+        formModel = new ProveedorModel();
+        mostrarFormulario = true;
+    }
+
+    private void AbrirEditarModal(ProveedorModel p)
+    {
+        editando = true;
+        errorFormulario = null;
+        formModel = new ProveedorModel
+        {
+            ProveedorId = p.ProveedorId,
+            NombreEmpresa = p.NombreEmpresa,
+            ContactoNombre = p.ContactoNombre,
+            Telefono = p.Telefono,
+            Email = p.Email,
+            Direccion = p.Direccion
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarProveedorAsync()
+    {
+        errorFormulario = null;
+        if (string.IsNullOrWhiteSpace(formModel.NombreEmpresa))
+        {
+            errorFormulario = "El nombre de la empresa es obligatorio.";
+            return;
+        }
+
+        guardando = true;
+        var ok = editando
+            ? (await Api.PutAsync($"api/proveedores/{formModel.ProveedorId}", formModel)).Exito
+            : (await Api.PostAsync<ProveedorModel, ProveedorModel>("api/proveedores", formModel)).Exito;
+
+        if (ok)
+        {
+            mensajeExito = editando ? "Proveedor actualizado." : "Proveedor registrado.";
+            mostrarFormulario = false;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            errorFormulario = "No se pudo guardar el proveedor.";
+        }
+        guardando = false;
+    }
+
+    private async Task ConfirmarEliminarAsync()
+    {
+        if (proveedorAEliminar == null) return;
+        guardando = true;
+        var res = await Api.DeleteAsync($"api/proveedores/{proveedorAEliminar.ProveedorId}");
+        if (res.Exito)
+        {
+            mensajeExito = "Proveedor eliminado.";
+            proveedorAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+            proveedorAEliminar = null;
+        }
+        guardando = false;
+    }
+}

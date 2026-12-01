@@ -1,0 +1,324 @@
+@page "/clientes"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IApiClientService Api
+
+<PageTitle>Clientes - BonaoSells ERP</PageTitle>
+
+<div class="erp-page-header">
+    <div>
+        <h1 class="erp-page-title">Gestión de Clientes</h1>
+        <p class="erp-page-subtitle">Administra el registro de clientes, información de contacto y ciudad</p>
+    </div>
+    <button class="btn btn-primary" @onclick="AbrirCrearModal">+ Nuevo Cliente</button>
+</div>
+
+<AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
+
+<div class="erp-card p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold text-muted">Buscar por nombre o documento de identidad</label>
+            <input type="text" class="form-control" placeholder="Ej. María, 048-0012345-6..." @bind="busqueda" @bind:event="oninput" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Filtrar por ciudad</label>
+            <select class="form-select" @bind="filtroCiudadId">
+                <option value="0">Todas las ciudades</option>
+                @foreach (var c in ciudades)
+                {
+                    <option value="@c.CiudadId">@c.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button class="btn btn-outline-secondary" @onclick="LimpiarFiltros">Limpiar</button>
+        </div>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else
+{
+    <div class="erp-card p-3">
+        <div class="table-responsive">
+            <table class="table table-hover erp-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Documento</th>
+                        <th>Nombre Completo</th>
+                        <th>Contacto</th>
+                        <th>Ciudad</th>
+                        <th>Dirección</th>
+                        <th>Registro</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (ClientesFiltrados.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron clientes.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var cli in ClientesFiltrados)
+                        {
+                            <tr>
+                                <td class="text-muted small">@(cli.DocumentoIdentidad ?? "-")</td>
+                                <td class="fw-semibold">@cli.NombreCompleto</td>
+                                <td>
+                                    <div class="small">@(cli.Telefono ?? "-")</div>
+                                    <div class="small text-muted">@(cli.Email ?? "-")</div>
+                                </td>
+                                <td>@ObtenerNombreCiudad(cli.CiudadId)</td>
+                                <td class="small text-muted">@(cli.Direccion ?? "-")</td>
+                                <td class="small text-muted">@(cli.FechaRegistro?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => AbrirEditarModal(cli)">Editar</button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => clienteAEliminar = cli">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="modal fade show d-block erp-modal-backdrop" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(editando ? "Editar Cliente" : "Nuevo Cliente")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="() => mostrarFormulario = false"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(errorFormulario))
+                    {
+                        <div class="alert alert-danger py-2">@errorFormulario</div>
+                    }
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold">Documento de Identidad *</label>
+                            <input type="text" class="form-control" @bind="formModel.DocumentoIdentidad" placeholder="Cédula / RNC" />
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label fw-semibold">Nombre Completo *</label>
+                            <input type="text" class="form-control" @bind="formModel.NombreCompleto" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Teléfono</label>
+                            <input type="text" class="form-control" @bind="formModel.Telefono" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Correo Electrónico</label>
+                            <input type="email" class="form-control" @bind="formModel.Email" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ciudad</label>
+                            <div class="input-group">
+                                <select class="form-select" @bind="formModel.CiudadId">
+                                    <option value="">-- Sin ciudad --</option>
+                                    @foreach (var c in ciudades)
+                                    {
+                                        <option value="@c.CiudadId">@c.Nombre</option>
+                                    }
+                                </select>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarNuevaCiudad = !mostrarNuevaCiudad" title="Agregar ciudad">+</button>
+                            </div>
+                            @if (mostrarNuevaCiudad)
+                            {
+                                <div class="input-group input-group-sm mt-2">
+                                    <input type="text" class="form-control" placeholder="Nueva ciudad..." @bind="nuevaCiudadNombre" />
+                                    <button type="button" class="btn btn-success" @onclick="CrearCiudadRapidaAsync">Agregar</button>
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Fecha de Registro</label>
+                            <input type="date" class="form-control" @bind="fechaRegistroInput" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Dirección</label>
+                            <input type="text" class="form-control" @bind="formModel.Direccion" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => mostrarFormulario = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarClienteAsync" disabled="@guardando">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal Visible="@(clienteAEliminar != null)"
+              Titulo="Eliminar cliente"
+              Mensaje="@($"¿Está seguro de eliminar al cliente '{clienteAEliminar?.NombreCompleto}'?")"
+              TextoConfirmar="Eliminar"
+              Procesando="@guardando"
+              OnConfirmar="ConfirmarEliminarAsync"
+              OnCancelar="() => clienteAEliminar = null" />
+
+@code {
+    private bool cargando = true;
+    private bool guardando;
+    private bool mostrarFormulario;
+    private bool editando;
+    private bool mostrarNuevaCiudad;
+    private string nuevaCiudadNombre = string.Empty;
+    private string? mensajeError;
+    private string? mensajeExito;
+    private string? errorFormulario;
+
+    private string busqueda = string.Empty;
+    private int filtroCiudadId;
+    private DateOnly? fechaRegistroInput;
+
+    private List<ClienteModel> clientes = [];
+    private List<CiudadModel> ciudades = [];
+    private ClienteModel formModel = new();
+    private ClienteModel? clienteAEliminar;
+
+    private List<ClienteModel> ClientesFiltrados => clientes.Where(c =>
+    {
+        if (filtroCiudadId > 0 && c.CiudadId != filtroCiudadId)
+            return false;
+        if (!string.IsNullOrWhiteSpace(busqueda))
+        {
+            var term = busqueda.Trim();
+            var matchNom = c.NombreCompleto?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+            var matchDoc = c.DocumentoIdentidad?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+            if (!matchNom && !matchDoc) return false;
+        }
+        return true;
+    }).ToList();
+
+    protected override async Task OnInitializedAsync() => await CargarDatosAsync();
+
+    private async Task CargarDatosAsync()
+    {
+        cargando = true;
+        var tCli = Api.GetListAsync<ClienteModel>("api/clientes");
+        var tCiu = Api.GetListAsync<CiudadModel>("api/ciudades");
+        await Task.WhenAll(tCli, tCiu);
+
+        clientes = tCli.Result.Data ?? [];
+        ciudades = tCiu.Result.Data ?? [];
+        mensajeError = tCli.Result.MensajeError ?? tCiu.Result.MensajeError;
+        cargando = false;
+    }
+
+    private string ObtenerNombreCiudad(int? ciudadId) =>
+        ciudadId == null ? "-" : (ciudades.FirstOrDefault(c => c.CiudadId == ciudadId)?.Nombre ?? $"#{ciudadId}");
+
+    private void LimpiarFiltros()
+    {
+        busqueda = string.Empty;
+        filtroCiudadId = 0;
+    }
+
+    private void AbrirCrearModal()
+    {
+        editando = false;
+        errorFormulario = null;
+        mostrarNuevaCiudad = false;
+        fechaRegistroInput = DateOnly.FromDateTime(DateTime.Today);
+        formModel = new ClienteModel { FechaRegistro = fechaRegistroInput };
+        mostrarFormulario = true;
+    }
+
+    private void AbrirEditarModal(ClienteModel c)
+    {
+        editando = true;
+        errorFormulario = null;
+        mostrarNuevaCiudad = false;
+        fechaRegistroInput = c.FechaRegistro;
+        formModel = new ClienteModel
+        {
+            ClienteId = c.ClienteId,
+            DocumentoIdentidad = c.DocumentoIdentidad,
+            NombreCompleto = c.NombreCompleto,
+            Email = c.Email,
+            Telefono = c.Telefono,
+            Direccion = c.Direccion,
+            CiudadId = c.CiudadId,
+            FechaRegistro = c.FechaRegistro
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task CrearCiudadRapidaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(nuevaCiudadNombre)) return;
+        var res = await Api.PostAsync<CiudadModel, CiudadModel>("api/ciudades", new CiudadModel { Nombre = nuevaCiudadNombre.Trim() });
+        if (res.Exito && res.Data != null)
+        {
+            ciudades.Add(res.Data);
+            formModel.CiudadId = res.Data.CiudadId;
+            nuevaCiudadNombre = string.Empty;
+            mostrarNuevaCiudad = false;
+        }
+        else
+        {
+            errorFormulario = res.MensajeError;
+        }
+    }
+
+    private async Task GuardarClienteAsync()
+    {
+        errorFormulario = null;
+        if (string.IsNullOrWhiteSpace(formModel.NombreCompleto) || string.IsNullOrWhiteSpace(formModel.DocumentoIdentidad))
+        {
+            errorFormulario = "El nombre completo y documento de identidad son obligatorios.";
+            return;
+        }
+
+        formModel.FechaRegistro = fechaRegistroInput;
+        guardando = true;
+
+        var res = editando
+            ? await Api.PutAsync($"api/clientes/{formModel.ClienteId}", formModel)
+            : (await Api.PostAsync<ClienteModel, ClienteModel>("api/clientes", formModel)).Exito
+                ? ApiOperationResult<bool>.Ok(true)
+                : ApiOperationResult<bool>.Fail("No se pudo registrar el cliente.");
+
+        if (res.Exito)
+        {
+            mensajeExito = editando ? "Cliente actualizado." : "Cliente registrado.";
+            mostrarFormulario = false;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            errorFormulario = res.MensajeError;
+        }
+        guardando = false;
+    }
+
+    private async Task ConfirmarEliminarAsync()
+    {
+        if (clienteAEliminar == null) return;
+        guardando = true;
+        var res = await Api.DeleteAsync($"api/clientes/{clienteAEliminar.ClienteId}");
+        if (res.Exito)
+        {
+            mensajeExito = "Cliente eliminado.";
+            clienteAEliminar = null;
+            await CargarDatosAsync();
+        }
+        else
+        {
+            mensajeError = res.MensajeError;
+            clienteAEliminar = null;
+        }
+        guardando = false;
+    }
+}

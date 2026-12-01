@@ -105,4 +105,86 @@ public class UsuarioService
 
         return true;
     }
+
+    public async Task<LoginResultDto> Autenticar(string usuarioOCorreo, string contrasena)
+    {
+        if (string.IsNullOrWhiteSpace(usuarioOCorreo) || string.IsNullOrWhiteSpace(contrasena))
+        {
+            return new LoginResultDto
+            {
+                Exito = false,
+                MensajeError = "Debe ingresar el usuario o correo electrónico y la contraseña."
+            };
+        }
+
+        var identificador = usuarioOCorreo.Trim().ToLower();
+
+        var usuario = await _context.Usuarios
+            .Include(u => u.Empleado)
+            .FirstOrDefaultAsync(u =>
+                u.NombreUsuario.ToLower() == identificador ||
+                (u.Empleado != null && u.Empleado.Email != null && u.Empleado.Email.ToLower() == identificador));
+
+        if (usuario == null || string.IsNullOrWhiteSpace(usuario.ContrasenaHash))
+        {
+            return new LoginResultDto
+            {
+                Exito = false,
+                MensajeError = "Usuario o contraseña incorrectos."
+            };
+        }
+
+        PasswordVerificationResult resultadoVerificacion;
+        try
+        {
+            resultadoVerificacion = _passwordHasher.VerifyHashedPassword(usuario, usuario.ContrasenaHash, contrasena);
+        }
+        catch (FormatException)
+        {
+            resultadoVerificacion = PasswordVerificationResult.Failed;
+        }
+
+        if (resultadoVerificacion == PasswordVerificationResult.Failed)
+        {
+            return new LoginResultDto
+            {
+                Exito = false,
+                MensajeError = "Usuario o contraseña incorrectos."
+            };
+        }
+
+        if (!usuario.Activo)
+        {
+            return new LoginResultDto
+            {
+                Exito = false,
+                MensajeError = "El usuario está inactivo. Contacte al administrador."
+            };
+        }
+
+        if (resultadoVerificacion == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            usuario.ContrasenaHash = _passwordHasher.HashPassword(usuario, contrasena);
+            await _context.SaveChangesAsync();
+        }
+
+        var nombreCompleto = string.Join(" ",
+            new[] { usuario.Empleado?.Nombre, usuario.Empleado?.Apellido }
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        return new LoginResultDto
+        {
+            Exito = true,
+            Usuario = new UsuarioDto
+            {
+                UsuarioId = usuario.UsuarioId,
+                EmpleadoId = usuario.EmpleadoId,
+                NombreUsuario = usuario.NombreUsuario,
+                Activo = usuario.Activo
+            },
+            NombreCompleto = string.IsNullOrWhiteSpace(nombreCompleto) ? usuario.NombreUsuario : nombreCompleto,
+            Email = usuario.Empleado?.Email,
+            Cargo = usuario.Empleado?.Cargo
+        };
+    }
 }
