@@ -69,7 +69,9 @@ jobs:
             /o:"almontedelacruzjosemanuel-bot" \
             /k:"almontedelacruzjosemanuel-bot_tienda" \
             /d:sonar.token="${SONAR_TOKEN}" \
-            /d:sonar.host.url="https://sonarcloud.io"
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
+            /d:sonar.coverage.exclusions="**/Program.cs,BonaoSells.WinForms/**,BonaoSells.Blazor/Components/**"
 
       # 7) Compila la solución en modo Release. El flag --no-restore evita que
       # vuelva a restaurar paquetes ya descargados y acelera la ejecución.
@@ -81,7 +83,7 @@ jobs:
       # Además, guardamos los resultados en formato TRX para que GitHub pueda
       # mostrarlos de forma amigable en la interfaz.
       - name: Run tests
-        run: dotnet test BonaoSells.slnx --configuration Release --no-build -p:EnableWindowsTargeting=true --verbosity minimal --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+        run: dotnet test BonaoSells.slnx --configuration Release --no-build -p:EnableWindowsTargeting=true --verbosity minimal --logger "trx;LogFileName=test-results.trx" --results-directory TestResults --collect:"XPlat Code Coverage;Format=opencover"
       # 9) Cierra la analítica de SonarCloud para finalizar el análisis y enviar
       # los resultados al proyecto configurado en SonarCloud.
       - name: End SonarCloud analysis
