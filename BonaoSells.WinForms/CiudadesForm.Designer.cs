@@ -45,7 +45,7 @@
             // lblBuscar
             // 
             lblBuscar.AutoSize = true;
-            lblBuscar.Location = new Point(223, 33);
+            lblBuscar.Location = new Point(80, 19);
             lblBuscar.Name = "lblBuscar";
             lblBuscar.Size = new Size(42, 15);
             lblBuscar.TabIndex = 0;
@@ -53,16 +53,16 @@
             // 
             // txtBuscar
             // 
-            txtBuscar.Location = new Point(271, 33);
+            txtBuscar.Location = new Point(80, 37);
             txtBuscar.Name = "txtBuscar";
-            txtBuscar.Size = new Size(197, 23);
+            txtBuscar.Size = new Size(445, 23);
             txtBuscar.TabIndex = 1;
             // 
             // btnBuscar
             // 
-            btnBuscar.Location = new Point(271, 110);
+            btnBuscar.Location = new Point(531, 36);
             btnBuscar.Name = "btnBuscar";
-            btnBuscar.Size = new Size(197, 23);
+            btnBuscar.Size = new Size(66, 23);
             btnBuscar.TabIndex = 2;
             btnBuscar.Text = "Buscar";
             btnBuscar.UseVisualStyleBackColor = true;
@@ -70,7 +70,7 @@
             // lblNombre
             // 
             lblNombre.AutoSize = true;
-            lblNombre.Location = new Point(214, 71);
+            lblNombre.Location = new Point(80, 68);
             lblNombre.Name = "lblNombre";
             lblNombre.Size = new Size(51, 15);
             lblNombre.TabIndex = 3;
@@ -78,14 +78,14 @@
             // 
             // txtNombre
             // 
-            txtNombre.Location = new Point(271, 68);
+            txtNombre.Location = new Point(80, 86);
             txtNombre.Name = "txtNombre";
-            txtNombre.Size = new Size(197, 23);
+            txtNombre.Size = new Size(517, 23);
             txtNombre.TabIndex = 4;
             // 
             // btnNuevo
             // 
-            btnNuevo.Location = new Point(65, 190);
+            btnNuevo.Location = new Point(80, 156);
             btnNuevo.Name = "btnNuevo";
             btnNuevo.Size = new Size(75, 23);
             btnNuevo.TabIndex = 5;
@@ -94,7 +94,7 @@
             // 
             // btnGuardar
             // 
-            btnGuardar.Location = new Point(188, 190);
+            btnGuardar.Location = new Point(187, 156);
             btnGuardar.Name = "btnGuardar";
             btnGuardar.Size = new Size(75, 23);
             btnGuardar.TabIndex = 6;
@@ -103,7 +103,7 @@
             // 
             // btnEditar
             // 
-            btnEditar.Location = new Point(311, 190);
+            btnEditar.Location = new Point(300, 156);
             btnEditar.Name = "btnEditar";
             btnEditar.Size = new Size(75, 23);
             btnEditar.TabIndex = 7;
@@ -112,7 +112,7 @@
             // 
             // btnEliminar
             // 
-            btnEliminar.Location = new Point(423, 190);
+            btnEliminar.Location = new Point(415, 156);
             btnEliminar.Name = "btnEliminar";
             btnEliminar.Size = new Size(75, 23);
             btnEliminar.TabIndex = 8;
@@ -121,7 +121,7 @@
             // 
             // btnCancelar
             // 
-            btnCancelar.Location = new Point(552, 190);
+            btnCancelar.Location = new Point(522, 156);
             btnCancelar.Name = "btnCancelar";
             btnCancelar.Size = new Size(75, 23);
             btnCancelar.TabIndex = 9;
@@ -131,16 +131,16 @@
             // dgvCiudades
             // 
             dgvCiudades.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvCiudades.Location = new Point(65, 236);
+            dgvCiudades.Location = new Point(80, 205);
             dgvCiudades.Name = "dgvCiudades";
-            dgvCiudades.Size = new Size(562, 202);
+            dgvCiudades.Size = new Size(517, 202);
             dgvCiudades.TabIndex = 10;
             // 
             // CiudadesForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(706, 450);
+            ClientSize = new Size(696, 537);
             Controls.Add(dgvCiudades);
             Controls.Add(btnCancelar);
             Controls.Add(btnEliminar);
