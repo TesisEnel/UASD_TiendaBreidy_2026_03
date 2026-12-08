@@ -66,7 +66,7 @@ jobs:
         run: |
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet sonarscanner begin \
-            /o:"tesisenel" \
+            /o:"almontedelacruzjosemanuel-bot" \
             /k:"almontedelacruzjosemanuel-bot_tienda" \
             /d:sonar.token="${SONAR_TOKEN}" \
             /d:sonar.host.url="https://sonarcloud.io"
