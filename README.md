@@ -40,3 +40,4 @@ Sistema de gestión comercial y de inventario desarrollado en **.NET 10** con ar
 ```powershell
 dotnet test BonaoSells.ApplicationTest
 ```
+
