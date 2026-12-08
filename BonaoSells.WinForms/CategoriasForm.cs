@@ -16,6 +16,7 @@ namespace BonaoSells.WinForms
             btnCancelarCategoria.Text = "Cancelar";
 
             ConfigurarGrid();
+            NavigationHelper.AgregarBotonVolverHome(this, new Point(40, 326), new Size(290, 34));
 
             Load += CategoriasForm_Load;
             btnBuscar.Click += BtnBuscar_Click;
