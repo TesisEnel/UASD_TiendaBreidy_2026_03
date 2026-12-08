@@ -198,14 +198,28 @@ namespace BonaoSells.WinForms
                     CostoUnitario = item.Costo,
                     Subtotal = item.Subtotal
                 };
-                await ApiClient.PostAsync<CompraDetalleDto, CompraDetalleDto>("api/compradetalles", detalle);
+                var detRes = await ApiClient.PostAsync<CompraDetalleDto, CompraDetalleDto>("api/compradetalles", detalle);
+                if (!detRes.Exito)
+                {
+                    btnGuardarCompra.Enabled = true;
+                    MessageBox.Show(detRes.MensajeError ?? $"No se pudo guardar el detalle de '{item.Producto}'.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+            }
+
+            if (string.Equals(cmbEstado.Text, "Recibida", StringComparison.OrdinalIgnoreCase))
+            {
+                var errorStock = await ActualizarStockProductosAsync();
+                if (errorStock != null)
+                {
+                    btnGuardarCompra.Enabled = true;
+                    MessageBox.Show($"Compra #{compraRes.Data.CompraId} guardada, pero hubo un error al actualizar inventario: {errorStock}", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
             }
 
             btnGuardarCompra.Enabled = true;
             MessageBox.Show($"Compra #{compraRes.Data.CompraId} registrada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-            if (string.Equals(cmbEstado.Text, "Recibida", StringComparison.OrdinalIgnoreCase))
-                await ActualizarStockProductosAsync();
 
             LimpiarFormulario();
         }
@@ -219,13 +233,19 @@ namespace BonaoSells.WinForms
             }
 
             btnActualizarInventario.Enabled = false;
-            await ActualizarStockProductosAsync();
+            var errorStock = await ActualizarStockProductosAsync();
             btnActualizarInventario.Enabled = true;
+
+            if (errorStock != null)
+            {
+                MessageBox.Show(errorStock, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
 
             MessageBox.Show("Inventario y costos actualizados correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        private async Task ActualizarStockProductosAsync()
+        private async Task<string?> ActualizarStockProductosAsync()
         {
             foreach (var item in _detalles)
             {
@@ -235,8 +255,12 @@ namespace BonaoSells.WinForms
 
                 prod.Stock = (prod.Stock ?? 0) + item.Cantidad;
                 prod.Costo = item.Costo;
-                await ApiClient.PutAsync($"api/productos/{prod.ProductoId}", prod);
+                var res = await ApiClient.PutAsync($"api/productos/{prod.ProductoId}", prod);
+                if (!res.Exito)
+                    return res.MensajeError ?? $"No se pudo actualizar el stock de '{item.Producto}'.";
             }
+
+            return null;
         }
 
         private void LimpiarFormulario()

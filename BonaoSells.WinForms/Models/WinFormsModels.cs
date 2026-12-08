@@ -30,6 +30,17 @@ public class CrearUsuarioRequest
     public string Contrasena { get; set; } = string.Empty;
 }
 
+public class CambiarContrasenaRequest
+{
+    public string NuevaContrasena { get; set; } = string.Empty;
+}
+
+public class CiudadDto
+{
+    public int CiudadId { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+}
+
 public class EmpleadoDto
 {
     public int EmpleadoId { get; set; }
@@ -38,6 +49,7 @@ public class EmpleadoDto
     public string? Cargo { get; set; }
     public string? Email { get; set; }
     public string? Telefono { get; set; }
+    public DateOnly? FechaContratacion { get; set; }
 
     public string NombreCompleto =>
         string.Join(" ", new[] { Nombre, Apellido }.Where(s => !string.IsNullOrWhiteSpace(s)));

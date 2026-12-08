@@ -31,26 +31,24 @@
             lblBuscar = new Label();
             txtBuscar = new TextBox();
             btnBuscar = new Button();
-            lblNombreCompleto = new Label();
-            txtNombreCompleto = new TextBox();
-            lblDocumento = new Label();
-            txtDocumento = new TextBox();
+            lblNombre = new Label();
+            txtNombre = new TextBox();
+            lblApellido = new Label();
+            txtApellido = new TextBox();
+            lblCargo = new Label();
+            txtCargo = new TextBox();
+            lblFechaContratacion = new Label();
+            dtpFechaContratacion = new DateTimePicker();
             lblEmail = new Label();
             txtEmail = new TextBox();
             lblTelefono = new Label();
             mtxtTelefono = new MaskedTextBox();
-            lblDireccion = new Label();
-            txtDireccion = new RichTextBox();
-            lblCiudad = new Label();
-            cmbCiudad = new ComboBox();
-            chkActivo = new CheckBox();
             btnNuevo = new Button();
             btnGuardar = new Button();
             btnEditar = new Button();
             btnEliminar = new Button();
             btnCancelar = new Button();
             dgvEmpleados = new DataGridView();
-            label1 = new Label();
             label2 = new Label();
             ((System.ComponentModel.ISupportInitialize)dgvEmpleados).BeginInit();
             SuspendLayout();
@@ -80,216 +78,194 @@
             btnBuscar.Text = "Buscar";
             btnBuscar.UseVisualStyleBackColor = true;
             // 
-            // lblNombreCompleto
+            // lblNombre
             // 
-            lblNombreCompleto.AutoSize = true;
-            lblNombreCompleto.Location = new Point(80, 81);
-            lblNombreCompleto.Name = "lblNombreCompleto";
-            lblNombreCompleto.Size = new Size(107, 15);
-            lblNombreCompleto.TabIndex = 3;
-            lblNombreCompleto.Text = "Nombre Completo";
+            lblNombre.AutoSize = true;
+            lblNombre.Location = new Point(80, 76);
+            lblNombre.Name = "lblNombre";
+            lblNombre.Size = new Size(51, 15);
+            lblNombre.TabIndex = 3;
+            lblNombre.Text = "Nombre";
             // 
-            // txtNombreCompleto
+            // txtNombre
             // 
-            txtNombreCompleto.Location = new Point(80, 99);
-            txtNombreCompleto.Name = "txtNombreCompleto";
-            txtNombreCompleto.Size = new Size(249, 23);
-            txtNombreCompleto.TabIndex = 4;
+            txtNombre.Location = new Point(80, 94);
+            txtNombre.Name = "txtNombre";
+            txtNombre.Size = new Size(249, 23);
+            txtNombre.TabIndex = 4;
             // 
-            // lblDocumento
+            // lblApellido
             // 
-            lblDocumento.AutoSize = true;
-            lblDocumento.Location = new Point(348, 81);
-            lblDocumento.Name = "lblDocumento";
-            lblDocumento.Size = new Size(70, 15);
-            lblDocumento.TabIndex = 5;
-            lblDocumento.Text = "Documento";
+            lblApellido.AutoSize = true;
+            lblApellido.Location = new Point(348, 76);
+            lblApellido.Name = "lblApellido";
+            lblApellido.Size = new Size(51, 15);
+            lblApellido.TabIndex = 5;
+            lblApellido.Text = "Apellido";
             // 
-            // txtDocumento
+            // txtApellido
             // 
-            txtDocumento.Location = new Point(348, 99);
-            txtDocumento.Name = "txtDocumento";
-            txtDocumento.Size = new Size(249, 23);
-            txtDocumento.TabIndex = 6;
+            txtApellido.Location = new Point(348, 94);
+            txtApellido.Name = "txtApellido";
+            txtApellido.Size = new Size(249, 23);
+            txtApellido.TabIndex = 6;
+            // 
+            // lblCargo
+            // 
+            lblCargo.AutoSize = true;
+            lblCargo.Location = new Point(80, 128);
+            lblCargo.Name = "lblCargo";
+            lblCargo.Size = new Size(39, 15);
+            lblCargo.TabIndex = 7;
+            lblCargo.Text = "Cargo";
+            // 
+            // txtCargo
+            // 
+            txtCargo.Location = new Point(80, 146);
+            txtCargo.Name = "txtCargo";
+            txtCargo.Size = new Size(249, 23);
+            txtCargo.TabIndex = 8;
+            // 
+            // lblFechaContratacion
+            // 
+            lblFechaContratacion.AutoSize = true;
+            lblFechaContratacion.Location = new Point(348, 128);
+            lblFechaContratacion.Name = "lblFechaContratacion";
+            lblFechaContratacion.Size = new Size(112, 15);
+            lblFechaContratacion.TabIndex = 9;
+            lblFechaContratacion.Text = "Fecha Contratación";
+            // 
+            // dtpFechaContratacion
+            // 
+            dtpFechaContratacion.Format = DateTimePickerFormat.Short;
+            dtpFechaContratacion.Location = new Point(348, 146);
+            dtpFechaContratacion.Name = "dtpFechaContratacion";
+            dtpFechaContratacion.Size = new Size(249, 23);
+            dtpFechaContratacion.TabIndex = 10;
             // 
             // lblEmail
             // 
             lblEmail.AutoSize = true;
-            lblEmail.Location = new Point(80, 132);
+            lblEmail.Location = new Point(80, 180);
             lblEmail.Name = "lblEmail";
             lblEmail.Size = new Size(36, 15);
-            lblEmail.TabIndex = 7;
+            lblEmail.TabIndex = 11;
             lblEmail.Text = "Email";
             // 
             // txtEmail
             // 
-            txtEmail.Location = new Point(80, 150);
+            txtEmail.Location = new Point(80, 198);
             txtEmail.Name = "txtEmail";
             txtEmail.Size = new Size(249, 23);
-            txtEmail.TabIndex = 8;
+            txtEmail.TabIndex = 12;
             // 
             // lblTelefono
             // 
             lblTelefono.AutoSize = true;
-            lblTelefono.Location = new Point(348, 132);
+            lblTelefono.Location = new Point(348, 180);
             lblTelefono.Name = "lblTelefono";
             lblTelefono.Size = new Size(52, 15);
-            lblTelefono.TabIndex = 9;
-            lblTelefono.Text = "Telefono";
+            lblTelefono.TabIndex = 13;
+            lblTelefono.Text = "Teléfono";
             // 
             // mtxtTelefono
             // 
-            mtxtTelefono.Location = new Point(348, 150);
+            mtxtTelefono.Location = new Point(348, 198);
             mtxtTelefono.Name = "mtxtTelefono";
             mtxtTelefono.Size = new Size(249, 23);
-            mtxtTelefono.TabIndex = 10;
-            // 
-            // lblDireccion
-            // 
-            lblDireccion.AutoSize = true;
-            lblDireccion.Location = new Point(80, 246);
-            lblDireccion.Name = "lblDireccion";
-            lblDireccion.Size = new Size(57, 15);
-            lblDireccion.TabIndex = 11;
-            lblDireccion.Text = "Dirección";
-            // 
-            // txtDireccion
-            // 
-            txtDireccion.Location = new Point(80, 264);
-            txtDireccion.Name = "txtDireccion";
-            txtDireccion.Size = new Size(517, 31);
-            txtDireccion.TabIndex = 12;
-            txtDireccion.Text = "";
-            // 
-            // lblCiudad
-            // 
-            lblCiudad.AutoSize = true;
-            lblCiudad.Location = new Point(80, 189);
-            lblCiudad.Name = "lblCiudad";
-            lblCiudad.Size = new Size(45, 15);
-            lblCiudad.TabIndex = 13;
-            lblCiudad.Text = "Ciudad";
-            // 
-            // cmbCiudad
-            // 
-            cmbCiudad.FormattingEnabled = true;
-            cmbCiudad.Location = new Point(80, 207);
-            cmbCiudad.Name = "cmbCiudad";
-            cmbCiudad.Size = new Size(249, 23);
-            cmbCiudad.TabIndex = 14;
-            // 
-            // chkActivo
-            // 
-            chkActivo.AutoSize = true;
-            chkActivo.Location = new Point(348, 211);
-            chkActivo.Name = "chkActivo";
-            chkActivo.Size = new Size(83, 19);
-            chkActivo.TabIndex = 15;
-            chkActivo.Text = "checkBox1";
-            chkActivo.UseVisualStyleBackColor = true;
+            mtxtTelefono.TabIndex = 14;
             // 
             // btnNuevo
             // 
-            btnNuevo.Location = new Point(80, 311);
+            btnNuevo.Location = new Point(80, 244);
             btnNuevo.Name = "btnNuevo";
-            btnNuevo.Size = new Size(75, 23);
-            btnNuevo.TabIndex = 16;
+            btnNuevo.Size = new Size(75, 25);
+            btnNuevo.TabIndex = 15;
             btnNuevo.Text = "Nuevo";
             btnNuevo.UseVisualStyleBackColor = true;
             // 
             // btnGuardar
             // 
-            btnGuardar.Location = new Point(199, 311);
+            btnGuardar.Location = new Point(191, 244);
             btnGuardar.Name = "btnGuardar";
-            btnGuardar.Size = new Size(75, 23);
-            btnGuardar.TabIndex = 17;
+            btnGuardar.Size = new Size(75, 25);
+            btnGuardar.TabIndex = 16;
             btnGuardar.Text = "Guardar";
             btnGuardar.UseVisualStyleBackColor = true;
             // 
             // btnEditar
             // 
-            btnEditar.Location = new Point(315, 311);
+            btnEditar.Location = new Point(302, 244);
             btnEditar.Name = "btnEditar";
-            btnEditar.Size = new Size(75, 23);
-            btnEditar.TabIndex = 18;
+            btnEditar.Size = new Size(75, 25);
+            btnEditar.TabIndex = 17;
             btnEditar.Text = "Editar";
             btnEditar.UseVisualStyleBackColor = true;
             // 
             // btnEliminar
             // 
-            btnEliminar.Location = new Point(422, 311);
+            btnEliminar.Location = new Point(413, 244);
             btnEliminar.Name = "btnEliminar";
-            btnEliminar.Size = new Size(75, 23);
-            btnEliminar.TabIndex = 19;
+            btnEliminar.Size = new Size(75, 25);
+            btnEliminar.TabIndex = 18;
             btnEliminar.Text = "Eliminar";
             btnEliminar.UseVisualStyleBackColor = true;
             // 
             // btnCancelar
             // 
-            btnCancelar.Location = new Point(522, 311);
+            btnCancelar.Location = new Point(522, 244);
             btnCancelar.Name = "btnCancelar";
-            btnCancelar.Size = new Size(75, 23);
-            btnCancelar.TabIndex = 20;
+            btnCancelar.Size = new Size(75, 25);
+            btnCancelar.TabIndex = 19;
             btnCancelar.Text = "Cancelar";
             btnCancelar.UseVisualStyleBackColor = true;
-            // 
-            // dgvEmpleados
-            // 
-            dgvEmpleados.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvEmpleados.Location = new Point(80, 384);
-            dgvEmpleados.Name = "dgvEmpleados";
-            dgvEmpleados.Size = new Size(517, 114);
-            dgvEmpleados.TabIndex = 21;
-            // 
-            // label1
-            // 
-            label1.AutoSize = true;
-            label1.Location = new Point(348, 189);
-            label1.Name = "label1";
-            label1.Size = new Size(42, 15);
-            label1.TabIndex = 22;
-            label1.Text = "Estado";
             // 
             // label2
             // 
             label2.AutoSize = true;
-            label2.Location = new Point(80, 366);
+            label2.Location = new Point(80, 288);
             label2.Name = "label2";
             label2.Size = new Size(122, 15);
-            label2.TabIndex = 23;
+            label2.TabIndex = 20;
             label2.Text = "Listado de Empleados";
+            // 
+            // dgvEmpleados
+            // 
+            dgvEmpleados.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dgvEmpleados.Location = new Point(80, 308);
+            dgvEmpleados.Name = "dgvEmpleados";
+            dgvEmpleados.Size = new Size(517, 200);
+            dgvEmpleados.TabIndex = 21;
             // 
             // EmpleadosForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(696, 537);
+            ClientSize = new Size(696, 575);
             Controls.Add(label2);
-            Controls.Add(label1);
             Controls.Add(dgvEmpleados);
             Controls.Add(btnCancelar);
             Controls.Add(btnEliminar);
             Controls.Add(btnEditar);
             Controls.Add(btnGuardar);
             Controls.Add(btnNuevo);
-            Controls.Add(chkActivo);
-            Controls.Add(cmbCiudad);
-            Controls.Add(lblCiudad);
-            Controls.Add(txtDireccion);
-            Controls.Add(lblDireccion);
             Controls.Add(mtxtTelefono);
             Controls.Add(lblTelefono);
             Controls.Add(txtEmail);
             Controls.Add(lblEmail);
-            Controls.Add(txtDocumento);
-            Controls.Add(lblDocumento);
-            Controls.Add(txtNombreCompleto);
-            Controls.Add(lblNombreCompleto);
+            Controls.Add(dtpFechaContratacion);
+            Controls.Add(lblFechaContratacion);
+            Controls.Add(txtCargo);
+            Controls.Add(lblCargo);
+            Controls.Add(txtApellido);
+            Controls.Add(lblApellido);
+            Controls.Add(txtNombre);
+            Controls.Add(lblNombre);
             Controls.Add(btnBuscar);
             Controls.Add(txtBuscar);
             Controls.Add(lblBuscar);
             Name = "EmpleadosForm";
-            Text = "EmpleadosForm";
+            Text = "BonaoSells - Empleados";
             ((System.ComponentModel.ISupportInitialize)dgvEmpleados).EndInit();
             ResumeLayout(false);
             PerformLayout();
@@ -300,26 +276,24 @@
         private Label lblBuscar;
         private TextBox txtBuscar;
         private Button btnBuscar;
-        private Label lblNombreCompleto;
-        private TextBox txtNombreCompleto;
-        private Label lblDocumento;
-        private TextBox txtDocumento;
+        private Label lblNombre;
+        private TextBox txtNombre;
+        private Label lblApellido;
+        private TextBox txtApellido;
+        private Label lblCargo;
+        private TextBox txtCargo;
+        private Label lblFechaContratacion;
+        private DateTimePicker dtpFechaContratacion;
         private Label lblEmail;
         private TextBox txtEmail;
         private Label lblTelefono;
         private MaskedTextBox mtxtTelefono;
-        private Label lblDireccion;
-        private RichTextBox txtDireccion;
-        private Label lblCiudad;
-        private ComboBox cmbCiudad;
-        private CheckBox chkActivo;
         private Button btnNuevo;
         private Button btnGuardar;
         private Button btnEditar;
         private Button btnEliminar;
         private Button btnCancelar;
         private DataGridView dgvEmpleados;
-        private Label label1;
         private Label label2;
     }
 }

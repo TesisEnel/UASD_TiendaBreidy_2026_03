@@ -15,27 +15,19 @@ namespace BonaoSells.WinForms
             Text = "BonaoSells - Categorías";
             btnCancelarCategoria.Text = "Cancelar";
 
-            ConfigurarGrid();
+            FormHelper.ConfigurarGridSoloLectura(dgvProductos);
             NavigationHelper.AgregarBotonVolverHome(this, new Point(40, 326), new Size(290, 34));
 
             Load += CategoriasForm_Load;
             btnBuscar.Click += BtnBuscar_Click;
+            txtBuscar.TextChanged += (_, _) => AplicarFiltro(txtBuscar.Text);
             txtBuscar.KeyDown += TxtBuscar_KeyDown;
             dgvProductos.SelectionChanged += DgvProductos_SelectionChanged;
+            dgvProductos.CellClick += DgvProductos_SelectionChanged;
             btnNuevaCategoria.Click += BtnNuevaCategoria_Click;
             btnEditarCategoria.Click += BtnEditarCategoria_Click;
             btnCancelarCategoria.Click += BtnCancelarCategoria_Click;
             btnCerrarSesion.Click += BtnCerrarSesion_Click;
-        }
-
-        private void ConfigurarGrid()
-        {
-            dgvProductos.ReadOnly = true;
-            dgvProductos.AllowUserToAddRows = false;
-            dgvProductos.AllowUserToDeleteRows = false;
-            dgvProductos.MultiSelect = false;
-            dgvProductos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvProductos.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         }
 
         private async void CategoriasForm_Load(object? sender, EventArgs e)
@@ -89,7 +81,7 @@ namespace BonaoSells.WinForms
 
         private void DgvProductos_SelectionChanged(object? sender, EventArgs e)
         {
-            if (dgvProductos.CurrentRow?.DataBoundItem is not CategoriaDto categoria)
+            if (FormHelper.ObtenerSeleccionado<CategoriaDto>(dgvProductos) is not { } categoria)
                 return;
 
             _categoriaSeleccionadaId = categoria.CategoriaId;

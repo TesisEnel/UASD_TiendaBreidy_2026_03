@@ -228,8 +228,6 @@
         private TextBox textBox1;
         private Label lblDescripcion;
         private DataGridView dgvProductos;
-        private Button BtnCancelar;
-        private Button btnEditar;
         private Button btnEliminarCategoria;
         private Button btnNuevaCategoria;
         private Button btnCancelarCategoria;
