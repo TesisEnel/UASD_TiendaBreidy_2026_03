@@ -14,5 +14,10 @@ namespace BonaoSells.WinForms
         {
             InitializeComponent();
         }
+
+        private void CiudadesForm_Load(object sender, EventArgs e)
+        {
+
+        }
     }
 }
