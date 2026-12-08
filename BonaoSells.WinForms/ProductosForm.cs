@@ -25,6 +25,7 @@ namespace BonaoSells.WinForms
 
             InicializarControlesDatos();
             ConfigurarGrid();
+            NavigationHelper.AgregarBotonVolverHome(this, new Point(965, 22), new Size(112, 30));
 
             btnBuscar.Click += BtnBuscar_Click;
             txtBuscar.KeyDown += TxtBuscar_KeyDown;

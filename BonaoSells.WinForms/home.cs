@@ -14,9 +14,9 @@ namespace BonaoSells.WinForms
             btnInicio.Click += BtnInicio_Click;
             btnProductos.Click += BtnProductos_Click;
             btnConfiguracion.Click += BtnCategorias_Click;
-            btnVentas.Click += (_, _) => MostrarModuloPendiente("Ventas");
-            button2.Click += (_, _) => MostrarModuloPendiente("Compras");
-            btnReportes.Click += (_, _) => MostrarModuloPendiente("Reportes");
+            btnVentas.Click += (_, _) => AbrirFormulario(() => new VentasForm());
+            button2.Click += (_, _) => AbrirFormulario(() => new ComprasForm());
+            btnReportes.Click += (_, _) => AbrirFormulario(() => new ReportesForm());
             btnProveedores.Click += (_, _) => MostrarModuloPendiente("Proveedores");
             btnEmpleados.Click += (_, _) => MostrarModuloPendiente("Empleados");
         }
