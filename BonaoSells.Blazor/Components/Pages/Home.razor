@@ -62,12 +62,12 @@ else
 
     <div class="row g-3 mb-4">
         <div class="col-md-4">
-            <div class="erp-kpi-card" style="border-left-color: @(productosBajoInventario.Count > 0 ? "#dc2626" : "#16a34a");">
+            <div class="erp-kpi-card" style="border-left-color: @(ObtenerProductosBajoInventario().Count > 0 ? "#dc2626" : "#16a34a");">
                 <div class="erp-kpi-label">Alertas de Bajo Inventario</div>
-                <div class="erp-kpi-value @(productosBajoInventario.Count > 0 ? "text-danger" : "text-success")">
-                    @productosBajoInventario.Count
+                <div class="erp-kpi-value @(ObtenerProductosBajoInventario().Count > 0 ? "text-danger" : "text-success")">
+                    @ObtenerProductosBajoInventario().Count
                 </div>
-                <div class="small text-muted mt-1">@productosAgotados.Count agotados actualmente</div>
+                <div class="small text-muted mt-1">@ObtenerProductosAgotados().Count agotados actualmente</div>
             </div>
         </div>
         <div class="col-md-4">
@@ -90,15 +90,15 @@ else
         <div class="col-lg-6">
             <div class="erp-card p-3 h-100">
                 <h5 class="fw-bold mb-3">Productos por Categoría</h5>
-                @if (distribucionCategorias.Count == 0)
+                @if (ObtenerDistribucionCategorias().Count == 0)
                 {
                     <p class="text-muted mb-0">No hay productos o categorías registradas para graficar.</p>
                 }
                 else
                 {
-                    var maxCat = distribucionCategorias.Max(x => x.Cantidad);
+                    var maxCat = ObtenerDistribucionCategorias().Max(x => x.Cantidad);
                     <div class="d-flex flex-column gap-3">
-                        @foreach (var item in distribucionCategorias)
+                        @foreach (var item in ObtenerDistribucionCategorias())
                         {
                             var pct = maxCat > 0 ? (int)Math.Round(item.Cantidad * 100.0 / maxCat) : 0;
                             <div>
@@ -189,7 +189,7 @@ else
                     <h5 class="fw-bold mb-0">Productos con Bajo Inventario</h5>
                     <a href="inventario" class="btn btn-outline-primary btn-sm">Ver inventario</a>
                 </div>
-                @if (productosBajoInventario.Count == 0)
+                @if (ObtenerProductosBajoInventario().Count == 0)
                 {
                     <div class="alert alert-success mb-0 py-2">Todos los productos superan su punto de reorden.</div>
                 }
@@ -206,7 +206,7 @@ else
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var prod in productosBajoInventario.Take(6))
+                                @foreach (var prod in ObtenerProductosBajoInventario().Take(6))
                                 {
                                     <tr>
                                         <td class="text-muted small">@(prod.Sku ?? "-")</td>
@@ -232,7 +232,7 @@ else
                     <h5 class="fw-bold mb-0">Actividades Recientes</h5>
                     <a href="compras" class="btn btn-outline-primary btn-sm">Ver compras</a>
                 </div>
-                @if (actividadesRecientes.Count == 0)
+                @if (ObtenerActividadesRecientes().Count == 0)
                 {
                     <p class="text-muted mb-0">Aún no hay compras ni ventas registradas.</p>
                 }
@@ -249,7 +249,7 @@ else
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var act in actividadesRecientes.Take(6))
+                                @foreach (var act in ObtenerActividadesRecientes().Take(6))
                                 {
                                     <tr>
                                         <td>
@@ -283,13 +283,13 @@ else
     private List<CompraModel> compras = [];
     private List<VentaModel> ventas = [];
 
-    private List<ProductoModel> productosBajoInventario =>
+    private List<ProductoModel> ObtenerProductosBajoInventario() =>
         productos.Where(p => (p.Stock ?? 0) <= (p.PuntoReorden ?? 0)).OrderBy(p => p.Stock ?? 0).ToList();
 
-    private List<ProductoModel> productosAgotados =>
+    private List<ProductoModel> ObtenerProductosAgotados() =>
         productos.Where(p => (p.Stock ?? 0) <= 0).ToList();
 
-    private List<(string Nombre, int Cantidad, int Unidades)> distribucionCategorias =>
+    private List<(string Nombre, int Cantidad, int Unidades)> ObtenerDistribucionCategorias() =>
         categorias.Select(c =>
         {
             var prods = productos.Where(p => p.CategoriaId == c.CategoriaId).ToList();
@@ -300,23 +300,20 @@ else
         .Take(6)
         .ToList();
 
-    private List<(string Tipo, string Descripcion, DateTime Fecha, decimal Monto)> actividadesRecientes
+    private List<(string Tipo, string Descripcion, DateTime Fecha, decimal Monto)> ObtenerActividadesRecientes()
     {
-        get
+        var lista = new List<(string Tipo, string Descripcion, DateTime Fecha, decimal Monto)>();
+        foreach (var c in compras)
         {
-            var lista = new List<(string Tipo, string Descripcion, DateTime Fecha, decimal Monto)>();
-            foreach (var c in compras)
-            {
-                var prov = proveedores.FirstOrDefault(p => p.ProveedorId == c.ProveedorId)?.NombreEmpresa ?? $"Proveedor #{c.ProveedorId}";
-                lista.Add(("Compra", $"#{c.CompraId} - {prov} ({c.Estado ?? "Pendiente"})", c.Fecha ?? DateTime.MinValue, c.Total));
-            }
-            foreach (var v in ventas)
-            {
-                var cli = clientes.FirstOrDefault(c => c.ClienteId == v.ClienteId)?.NombreCompleto ?? $"Cliente #{v.ClienteId}";
-                lista.Add(("Venta", $"#{v.VentaId} - {cli}", v.Fecha, v.Total));
-            }
-            return lista.OrderByDescending(x => x.Fecha).ToList();
+            var prov = proveedores.FirstOrDefault(p => p.ProveedorId == c.ProveedorId)?.NombreEmpresa ?? $"Proveedor #{c.ProveedorId}";
+            lista.Add(("Compra", $"#{c.CompraId} - {prov} ({c.Estado ?? "Pendiente"})", c.Fecha ?? DateTime.MinValue, c.Total));
         }
+        foreach (var v in ventas)
+        {
+            var cli = clientes.FirstOrDefault(c => c.ClienteId == v.ClienteId)?.NombreCompleto ?? $"Cliente #{v.ClienteId}";
+            lista.Add(("Venta", $"#{v.VentaId} - {cli}", v.Fecha, v.Total));
+        }
+        return lista.OrderByDescending(x => x.Fecha).ToList();
     }
 
     protected override async Task OnInitializedAsync()

@@ -71,18 +71,6 @@ namespace BonaoSells.WinForms
             Show();
         }
 
-        private void label2_Click(object sender, EventArgs e)
-        {
-        }
-
-        private void label1_Click(object sender, EventArgs e)
-        {
-        }
-
-        private void label3_Click(object sender, EventArgs e)
-        {
-        }
-
         private void button1_Click(object sender, EventArgs e)
         {
             var confirmar = MessageBox.Show(
@@ -101,10 +89,12 @@ namespace BonaoSells.WinForms
 
         private void panel2_Paint(object sender, PaintEventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void panel1_Paint(object sender, PaintEventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void btnClientes_Click(object sender, EventArgs e)

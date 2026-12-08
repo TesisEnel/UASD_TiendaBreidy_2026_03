@@ -39,13 +39,13 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @if (ProveedoresFiltrados.Count == 0)
+                    @if (ObtenerProveedoresFiltrados().Count == 0)
                     {
                         <tr><td colspan="6" class="text-center text-muted py-4">No se encontraron proveedores.</td></tr>
                     }
                     else
                     {
-                        @foreach (var p in ProveedoresFiltrados)
+                        @foreach (var p in ObtenerProveedoresFiltrados())
                         {
                             var numCompras = compras.Count(c => c.ProveedorId == p.ProveedorId);
                             <tr>
@@ -196,7 +196,7 @@ else
     private ProveedorModel? proveedorDetalle;
     private ProveedorModel? proveedorAEliminar;
 
-    private List<ProveedorModel> ProveedoresFiltrados => string.IsNullOrWhiteSpace(busqueda)
+    private List<ProveedorModel> ObtenerProveedoresFiltrados() => string.IsNullOrWhiteSpace(busqueda)
         ? proveedores
         : proveedores.Where(p =>
             p.NombreEmpresa?.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) == true ||

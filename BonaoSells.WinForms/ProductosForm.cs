@@ -471,10 +471,12 @@ namespace BonaoSells.WinForms
 
         private void panelContenido_Paint(object sender, PaintEventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void lblUsuarioActual_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void textBox1_TextChanged(object? sender, EventArgs e)
@@ -484,6 +486,7 @@ namespace BonaoSells.WinForms
 
         private void lblRolUsuario_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private sealed class ProductoGridItem

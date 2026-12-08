@@ -137,6 +137,7 @@ namespace BonaoSells.WinForms
 
         private void label2_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
     }
 }

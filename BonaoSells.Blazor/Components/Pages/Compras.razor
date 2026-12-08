@@ -57,13 +57,13 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @if (ComprasFiltradas.Count == 0)
+                    @if (ObtenerComprasFiltradas().Count == 0)
                     {
                         <tr><td colspan="7" class="text-center text-muted py-4">No hay compras registradas.</td></tr>
                     }
                     else
                     {
-                        @foreach (var c in ComprasFiltradas)
+                        @foreach (var c in ObtenerComprasFiltradas())
                         {
                             <tr>
                                 <td class="fw-semibold">#@c.CompraId</td>
@@ -337,7 +337,7 @@ else
 
     private decimal TotalNuevaCompra => lineasNuevaCompra.Sum(l => l.Subtotal);
 
-    private List<CompraModel> ComprasFiltradas => compras
+    private List<CompraModel> ObtenerComprasFiltradas() => compras
         .Where(c =>
         {
             if (!string.IsNullOrWhiteSpace(filtroEstado) && !string.Equals(c.Estado, filtroEstado, StringComparison.OrdinalIgnoreCase))
