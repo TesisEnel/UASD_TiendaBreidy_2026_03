@@ -7,6 +7,7 @@ namespace BonaoSells.WinForms
     {
         private List<MarcaDto> _marcas = [];
         private int? _marcaSeleccionadaId;
+        private readonly CrudFormHelper<MarcaDto> _crud;
 
         public MarcasForm()
         {
@@ -14,20 +15,28 @@ namespace BonaoSells.WinForms
             StartPosition = FormStartPosition.CenterScreen;
             Text = "BonaoSells - Marcas";
 
-            FormHelper.ConfigurarGridSoloLectura(dgvMarcas);
             NavigationHelper.AgregarBotonVolverHome(this, new Point(80, 485), new Size(517, 34));
 
+            _crud = new CrudFormHelper<MarcaDto>(
+                owner: this,
+                endpoint: "api/marcas",
+                nombreEntidad: "Marca",
+                esFemenino: true,
+                obtenerIdSeleccionado: () => _marcaSeleccionadaId,
+                tryConstruirDto: TryConstruirDto,
+                obtenerNombreParaEliminar: () => txtNombre.Text,
+                recargarAsync: CargarMarcasAsync,
+                btnNuevo, btnGuardar, btnEditar, btnEliminar, btnCancelar);
+
+            _crud.ConfigurarEventosBasicos(
+                dgvMarcas,
+                txtBuscar,
+                btnBuscar,
+                AplicarFiltro,
+                DgvMarcas_SelectionChanged,
+                LimpiarCampos);
+
             Load += MarcasForm_Load;
-            btnBuscar.Click += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.TextChanged += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.KeyDown += TxtBuscar_KeyDown;
-            dgvMarcas.SelectionChanged += DgvMarcas_SelectionChanged;
-            dgvMarcas.CellClick += DgvMarcas_SelectionChanged;
-            btnNuevo.Click += (_, _) => LimpiarCampos();
-            btnGuardar.Click += BtnGuardar_Click;
-            btnEditar.Click += BtnEditar_Click;
-            btnEliminar.Click += BtnEliminar_Click;
-            btnCancelar.Click += (_, _) => LimpiarCampos();
         }
 
         private async void MarcasForm_Load(object? sender, EventArgs e)
@@ -88,96 +97,7 @@ namespace BonaoSells.WinForms
             txtSitioWeb.Text = marca.SitioWeb ?? string.Empty;
         }
 
-        private void TxtBuscar_KeyDown(object? sender, KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Enter)
-            {
-                e.SuppressKeyPress = true;
-                AplicarFiltro(txtBuscar.Text);
-            }
-        }
-
-        private async void BtnGuardar_Click(object? sender, EventArgs e)
-        {
-            if (_marcaSeleccionadaId != null)
-            {
-                await ActualizarAsync(_marcaSeleccionadaId.Value);
-                return;
-            }
-
-            if (!TryConstruirDto(out var dto, idExistente: 0))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PostAsync<MarcaDto, MarcaDto>("api/marcas", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo crear la marca.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Marca creada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarMarcasAsync();
-        }
-
-        private async void BtnEditar_Click(object? sender, EventArgs e)
-        {
-            if (_marcaSeleccionadaId is null)
-            {
-                MessageBox.Show("Seleccione una marca de la tabla para editar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            await ActualizarAsync(_marcaSeleccionadaId.Value);
-        }
-
-        private async Task ActualizarAsync(int id)
-        {
-            if (!TryConstruirDto(out var dto, idExistente: id))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PutAsync($"api/marcas/{id}", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo actualizar la marca.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Marca actualizada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarMarcasAsync();
-        }
-
-        private async void BtnEliminar_Click(object? sender, EventArgs e)
-        {
-            if (_marcaSeleccionadaId is null)
-            {
-                MessageBox.Show("Seleccione una marca de la tabla para eliminar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (!FormHelper.ConfirmarEliminacion(this, "la marca", txtNombre.Text))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.DeleteAsync($"api/marcas/{_marcaSeleccionadaId.Value}");
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo eliminar la marca.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Marca eliminada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarMarcasAsync();
-        }
-
-        private bool TryConstruirDto(out MarcaDto dto, int idExistente)
+        private bool TryConstruirDto(int idExistente, out MarcaDto dto)
         {
             dto = new MarcaDto();
             var nombre = txtNombre.Text.Trim();
@@ -206,15 +126,6 @@ namespace BonaoSells.WinForms
             txtSitioWeb.Clear();
             dgvMarcas.ClearSelection();
             txtNombre.Focus();
-        }
-
-        private void SetBotones(bool enabled)
-        {
-            btnNuevo.Enabled = enabled;
-            btnGuardar.Enabled = enabled;
-            btnEditar.Enabled = enabled;
-            btnEliminar.Enabled = enabled;
-            btnCancelar.Enabled = enabled;
         }
     }
 }

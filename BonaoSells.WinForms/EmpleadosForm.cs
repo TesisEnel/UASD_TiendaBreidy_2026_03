@@ -7,6 +7,7 @@ namespace BonaoSells.WinForms
     {
         private List<EmpleadoDto> _empleados = [];
         private int? _empleadoSeleccionadoId;
+        private readonly CrudFormHelper<EmpleadoDto> _crud;
 
         public EmpleadosForm()
         {
@@ -14,20 +15,28 @@ namespace BonaoSells.WinForms
             StartPosition = FormStartPosition.CenterScreen;
             Text = "BonaoSells - Empleados";
 
-            FormHelper.ConfigurarGridSoloLectura(dgvEmpleados);
             NavigationHelper.AgregarBotonVolverHome(this, new Point(80, 525), new Size(517, 34));
 
+            _crud = new CrudFormHelper<EmpleadoDto>(
+                owner: this,
+                endpoint: "api/empleados",
+                nombreEntidad: "Empleado",
+                esFemenino: false,
+                obtenerIdSeleccionado: () => _empleadoSeleccionadoId,
+                tryConstruirDto: TryConstruirDto,
+                obtenerNombreParaEliminar: () => $"{txtNombre.Text.Trim()} {txtApellido.Text.Trim()}".Trim(),
+                recargarAsync: CargarEmpleadosAsync,
+                btnNuevo, btnGuardar, btnEditar, btnEliminar, btnCancelar);
+
+            _crud.ConfigurarEventosBasicos(
+                dgvEmpleados,
+                txtBuscar,
+                btnBuscar,
+                AplicarFiltro,
+                DgvEmpleados_SelectionChanged,
+                LimpiarCampos);
+
             Load += EmpleadosForm_Load;
-            btnBuscar.Click += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.TextChanged += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.KeyDown += TxtBuscar_KeyDown;
-            dgvEmpleados.SelectionChanged += DgvEmpleados_SelectionChanged;
-            dgvEmpleados.CellClick += DgvEmpleados_SelectionChanged;
-            btnNuevo.Click += (_, _) => LimpiarCampos();
-            btnGuardar.Click += BtnGuardar_Click;
-            btnEditar.Click += BtnEditar_Click;
-            btnEliminar.Click += BtnEliminar_Click;
-            btnCancelar.Click += (_, _) => LimpiarCampos();
         }
 
         private async void EmpleadosForm_Load(object? sender, EventArgs e)
@@ -105,97 +114,7 @@ namespace BonaoSells.WinForms
                 : DateTime.Today;
         }
 
-        private void TxtBuscar_KeyDown(object? sender, KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Enter)
-            {
-                e.SuppressKeyPress = true;
-                AplicarFiltro(txtBuscar.Text);
-            }
-        }
-
-        private async void BtnGuardar_Click(object? sender, EventArgs e)
-        {
-            if (_empleadoSeleccionadoId != null)
-            {
-                await ActualizarAsync(_empleadoSeleccionadoId.Value);
-                return;
-            }
-
-            if (!TryConstruirDto(out var dto, idExistente: 0))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PostAsync<EmpleadoDto, EmpleadoDto>("api/empleados", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo crear el empleado.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Empleado creado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarEmpleadosAsync();
-        }
-
-        private async void BtnEditar_Click(object? sender, EventArgs e)
-        {
-            if (_empleadoSeleccionadoId is null)
-            {
-                MessageBox.Show("Seleccione un empleado de la tabla para editar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            await ActualizarAsync(_empleadoSeleccionadoId.Value);
-        }
-
-        private async Task ActualizarAsync(int id)
-        {
-            if (!TryConstruirDto(out var dto, idExistente: id))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PutAsync($"api/empleados/{id}", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo actualizar el empleado.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Empleado actualizado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarEmpleadosAsync();
-        }
-
-        private async void BtnEliminar_Click(object? sender, EventArgs e)
-        {
-            if (_empleadoSeleccionadoId is null)
-            {
-                MessageBox.Show("Seleccione un empleado de la tabla para eliminar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            var nombreCompleto = $"{txtNombre.Text.Trim()} {txtApellido.Text.Trim()}".Trim();
-            if (!FormHelper.ConfirmarEliminacion(this, "el empleado", nombreCompleto))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.DeleteAsync($"api/empleados/{_empleadoSeleccionadoId.Value}");
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo eliminar el empleado.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Empleado eliminado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarEmpleadosAsync();
-        }
-
-        private bool TryConstruirDto(out EmpleadoDto dto, int idExistente)
+        private bool TryConstruirDto(int idExistente, out EmpleadoDto dto)
         {
             dto = new EmpleadoDto();
 
@@ -247,15 +166,6 @@ namespace BonaoSells.WinForms
             dtpFechaContratacion.Value = DateTime.Today;
             dgvEmpleados.ClearSelection();
             txtNombre.Focus();
-        }
-
-        private void SetBotones(bool enabled)
-        {
-            btnNuevo.Enabled = enabled;
-            btnGuardar.Enabled = enabled;
-            btnEditar.Enabled = enabled;
-            btnEliminar.Enabled = enabled;
-            btnCancelar.Enabled = enabled;
         }
 
         private sealed class EmpleadoGridItem

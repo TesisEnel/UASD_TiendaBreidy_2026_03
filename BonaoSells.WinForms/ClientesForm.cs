@@ -8,6 +8,7 @@ namespace BonaoSells.WinForms
         private List<ClienteDto> _clientes = [];
         private List<CiudadDto> _ciudades = [];
         private int? _clienteSeleccionadoId;
+        private readonly CrudFormHelper<ClienteDto> _crud;
 
         public ClientesForm()
         {
@@ -19,20 +20,28 @@ namespace BonaoSells.WinForms
             cmbCiudad.DropDownStyle = ComboBoxStyle.DropDownList;
             dtpFechaRegistro.Format = DateTimePickerFormat.Short;
 
-            FormHelper.ConfigurarGridSoloLectura(dgvClientes);
             NavigationHelper.AgregarBotonVolverHome(this, new Point(80, 538), new Size(517, 34));
 
+            _crud = new CrudFormHelper<ClienteDto>(
+                owner: this,
+                endpoint: "api/clientes",
+                nombreEntidad: "Cliente",
+                esFemenino: false,
+                obtenerIdSeleccionado: () => _clienteSeleccionadoId,
+                tryConstruirDto: TryConstruirDto,
+                obtenerNombreParaEliminar: () => txtNombreCompleto.Text,
+                recargarAsync: CargarDatosAsync,
+                btnNuevo, btnGuardar, btnEditar, btnEliminar, btnCancelar);
+
+            _crud.ConfigurarEventosBasicos(
+                dgvClientes,
+                txtBuscar,
+                btnBuscar,
+                AplicarFiltro,
+                DgvClientes_SelectionChanged,
+                LimpiarCampos);
+
             Load += ClientesForm_Load;
-            btnBuscar.Click += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.TextChanged += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.KeyDown += TxtBuscar_KeyDown;
-            dgvClientes.SelectionChanged += DgvClientes_SelectionChanged;
-            dgvClientes.CellClick += DgvClientes_SelectionChanged;
-            btnNuevo.Click += (_, _) => LimpiarCampos();
-            btnGuardar.Click += BtnGuardar_Click;
-            btnEditar.Click += BtnEditar_Click;
-            btnEliminar.Click += BtnEliminar_Click;
-            btnCancelar.Click += (_, _) => LimpiarCampos();
         }
 
         private async void ClientesForm_Load(object? sender, EventArgs e)
@@ -139,96 +148,7 @@ namespace BonaoSells.WinForms
                 cmbCiudad.SelectedIndex = 0;
         }
 
-        private void TxtBuscar_KeyDown(object? sender, KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Enter)
-            {
-                e.SuppressKeyPress = true;
-                AplicarFiltro(txtBuscar.Text);
-            }
-        }
-
-        private async void BtnGuardar_Click(object? sender, EventArgs e)
-        {
-            if (_clienteSeleccionadoId != null)
-            {
-                await ActualizarAsync(_clienteSeleccionadoId.Value);
-                return;
-            }
-
-            if (!TryConstruirDto(out var dto, idExistente: 0))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PostAsync<ClienteDto, ClienteDto>("api/clientes", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo crear el cliente.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Cliente creado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarDatosAsync();
-        }
-
-        private async void BtnEditar_Click(object? sender, EventArgs e)
-        {
-            if (_clienteSeleccionadoId is null)
-            {
-                MessageBox.Show("Seleccione un cliente de la tabla para editar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            await ActualizarAsync(_clienteSeleccionadoId.Value);
-        }
-
-        private async Task ActualizarAsync(int id)
-        {
-            if (!TryConstruirDto(out var dto, idExistente: id))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PutAsync($"api/clientes/{id}", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo actualizar el cliente.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Cliente actualizado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarDatosAsync();
-        }
-
-        private async void BtnEliminar_Click(object? sender, EventArgs e)
-        {
-            if (_clienteSeleccionadoId is null)
-            {
-                MessageBox.Show("Seleccione un cliente de la tabla para eliminar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (!FormHelper.ConfirmarEliminacion(this, "el cliente", txtNombreCompleto.Text))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.DeleteAsync($"api/clientes/{_clienteSeleccionadoId.Value}");
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo eliminar el cliente.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Cliente eliminado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarDatosAsync();
-        }
-
-        private bool TryConstruirDto(out ClienteDto dto, int idExistente)
+        private bool TryConstruirDto(int idExistente, out ClienteDto dto)
         {
             dto = new ClienteDto();
 
@@ -277,15 +197,6 @@ namespace BonaoSells.WinForms
                 cmbCiudad.SelectedIndex = 0;
             dgvClientes.ClearSelection();
             txtNombreCompleto.Focus();
-        }
-
-        private void SetBotones(bool enabled)
-        {
-            btnNuevo.Enabled = enabled;
-            btnGuardar.Enabled = enabled;
-            btnEditar.Enabled = enabled;
-            btnEliminar.Enabled = enabled;
-            btnCancelar.Enabled = enabled;
         }
 
         private sealed class ClienteGridItem

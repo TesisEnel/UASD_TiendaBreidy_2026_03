@@ -7,6 +7,7 @@ namespace BonaoSells.WinForms
     {
         private List<ProveedorDto> _proveedores = [];
         private int? _proveedorSeleccionadoId;
+        private readonly CrudFormHelper<ProveedorDto> _crud;
 
         public ProveedoresForm()
         {
@@ -14,20 +15,28 @@ namespace BonaoSells.WinForms
             StartPosition = FormStartPosition.CenterScreen;
             Text = "BonaoSells - Proveedores";
 
-            FormHelper.ConfigurarGridSoloLectura(dgvProveedores);
             NavigationHelper.AgregarBotonVolverHome(this, new Point(80, 525), new Size(517, 34));
 
+            _crud = new CrudFormHelper<ProveedorDto>(
+                owner: this,
+                endpoint: "api/proveedores",
+                nombreEntidad: "Proveedor",
+                esFemenino: false,
+                obtenerIdSeleccionado: () => _proveedorSeleccionadoId,
+                tryConstruirDto: TryConstruirDto,
+                obtenerNombreParaEliminar: () => txtNombre.Text,
+                recargarAsync: CargarProveedoresAsync,
+                btnNuevo, btnGuardar, btnEditar, btnEliminar, btnCancelar);
+
+            _crud.ConfigurarEventosBasicos(
+                dgvProveedores,
+                txtBuscar,
+                btnBuscar,
+                AplicarFiltro,
+                DgvProveedores_SelectionChanged,
+                LimpiarCampos);
+
             Load += ProveedoresForm_Load;
-            btnBuscar.Click += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.TextChanged += (_, _) => AplicarFiltro(txtBuscar.Text);
-            txtBuscar.KeyDown += TxtBuscar_KeyDown;
-            dgvProveedores.SelectionChanged += DgvProveedores_SelectionChanged;
-            dgvProveedores.CellClick += DgvProveedores_SelectionChanged;
-            btnNuevo.Click += (_, _) => LimpiarCampos();
-            btnGuardar.Click += BtnGuardar_Click;
-            btnEditar.Click += BtnEditar_Click;
-            btnEliminar.Click += BtnEliminar_Click;
-            btnCancelar.Click += (_, _) => LimpiarCampos();
         }
 
         private async void ProveedoresForm_Load(object? sender, EventArgs e)
@@ -93,96 +102,7 @@ namespace BonaoSells.WinForms
             txtDireccion.Text = prov.Direccion ?? string.Empty;
         }
 
-        private void TxtBuscar_KeyDown(object? sender, KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Enter)
-            {
-                e.SuppressKeyPress = true;
-                AplicarFiltro(txtBuscar.Text);
-            }
-        }
-
-        private async void BtnGuardar_Click(object? sender, EventArgs e)
-        {
-            if (_proveedorSeleccionadoId != null)
-            {
-                await ActualizarAsync(_proveedorSeleccionadoId.Value);
-                return;
-            }
-
-            if (!TryConstruirDto(out var dto, idExistente: 0))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PostAsync<ProveedorDto, ProveedorDto>("api/proveedores", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo crear el proveedor.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Proveedor creado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarProveedoresAsync();
-        }
-
-        private async void BtnEditar_Click(object? sender, EventArgs e)
-        {
-            if (_proveedorSeleccionadoId is null)
-            {
-                MessageBox.Show("Seleccione un proveedor de la tabla para editar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            await ActualizarAsync(_proveedorSeleccionadoId.Value);
-        }
-
-        private async Task ActualizarAsync(int id)
-        {
-            if (!TryConstruirDto(out var dto, idExistente: id))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.PutAsync($"api/proveedores/{id}", dto);
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo actualizar el proveedor.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Proveedor actualizado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarProveedoresAsync();
-        }
-
-        private async void BtnEliminar_Click(object? sender, EventArgs e)
-        {
-            if (_proveedorSeleccionadoId is null)
-            {
-                MessageBox.Show("Seleccione un proveedor de la tabla para eliminar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (!FormHelper.ConfirmarEliminacion(this, "el proveedor", txtNombre.Text))
-                return;
-
-            SetBotones(false);
-            var res = await ApiClient.DeleteAsync($"api/proveedores/{_proveedorSeleccionadoId.Value}");
-            SetBotones(true);
-
-            if (!res.Exito)
-            {
-                MessageBox.Show(res.MensajeError ?? "No se pudo eliminar el proveedor.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            MessageBox.Show("Proveedor eliminado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarProveedoresAsync();
-        }
-
-        private bool TryConstruirDto(out ProveedorDto dto, int idExistente)
+        private bool TryConstruirDto(int idExistente, out ProveedorDto dto)
         {
             dto = new ProveedorDto();
 
@@ -224,15 +144,6 @@ namespace BonaoSells.WinForms
             txtDireccion.Clear();
             dgvProveedores.ClearSelection();
             txtNombre.Focus();
-        }
-
-        private void SetBotones(bool enabled)
-        {
-            btnNuevo.Enabled = enabled;
-            btnGuardar.Enabled = enabled;
-            btnEditar.Enabled = enabled;
-            btnEliminar.Enabled = enabled;
-            btnCancelar.Enabled = enabled;
         }
     }
 }
