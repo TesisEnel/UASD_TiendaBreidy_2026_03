@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:BonaoSells.AppAndroid.Models"
+             x:Class="BonaoSells.AppAndroid.Views.ComprasPage"
+             Title="Compras">
+
+    <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="12">
+
+        <Border Grid.Row="0" IsVisible="{Binding HasError}"
+                BackgroundColor="{StaticResource DangerSoft}"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 12"
+                Padding="12">
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" FontSize="13" />
+        </Border>
+
+        <RefreshView Grid.Row="1" IsRefreshing="{Binding IsBusy}" Command="{Binding RefreshCommand}">
+            <CollectionView ItemsSource="{Binding Compras}" EmptyView="No hay compras registradas.">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:CompraDisplayModel">
+                        <Border Style="{StaticResource CardBorderStyle}" Padding="14">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
+                                <Label Grid.Row="0" Grid.Column="0"
+                                       Text="{Binding ProveedorNombre}"
+                                       FontSize="15"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextPrimary}" />
+                                <Label Grid.Row="0" Grid.Column="1"
+                                       Text="{Binding TotalTexto}"
+                                       FontSize="15"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource Primary}" />
+
+                                <Label Grid.Row="1" Grid.Column="0"
+                                       Text="{Binding FechaTexto}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource TextMuted}"
+                                       VerticalOptions="Center" />
+
+                                <Border Grid.Row="1" Grid.Column="1"
+                                        BackgroundColor="{Binding EstadoBadgeColor}"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 8"
+                                        Padding="10,4">
+                                    <Label Text="{Binding Estado}"
+                                           TextColor="{Binding EstadoTextColor}"
+                                           FontSize="12"
+                                           FontAttributes="Bold" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+    </Grid>
+</ContentPage>

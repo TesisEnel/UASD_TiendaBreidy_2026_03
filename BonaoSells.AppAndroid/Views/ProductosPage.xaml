@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:BonaoSells.AppAndroid.Models"
+             x:Class="BonaoSells.AppAndroid.Views.ProductosPage"
+             Title="Productos">
+
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16" RowSpacing="12">
+
+        <!-- Barra de búsqueda y filtro rápido -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Border Grid.Column="0" BackgroundColor="{StaticResource CardBackground}"
+                    Stroke="{StaticResource BorderSubtle}"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="12,2">
+                <Entry Placeholder="Buscar por nombre, SKU, marca..."
+                       Text="{Binding FiltroTexto}"
+                       Style="{StaticResource InputEntryStyle}" />
+            </Border>
+
+            <Button Grid.Column="1"
+                    Text="Stock bajo"
+                    Command="{Binding ToggleStockBajoCommand}"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Padding="14,0" />
+        </Grid>
+
+        <Border Grid.Row="1" IsVisible="{Binding HasError}"
+                BackgroundColor="{StaticResource DangerSoft}"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 12"
+                Padding="12">
+            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" FontSize="13" />
+        </Border>
+
+        <RefreshView Grid.Row="2" IsRefreshing="{Binding IsBusy}" Command="{Binding RefreshCommand}">
+            <CollectionView ItemsSource="{Binding Productos}"
+                            EmptyView="No se encontraron productos.">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:ProductoDisplayModel">
+                        <Border Style="{StaticResource CardBorderStyle}" Padding="14">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                                <Label Grid.Row="0" Grid.Column="0"
+                                       Text="{Binding Nombre}"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextPrimary}" />
+
+                                <Label Grid.Row="0" Grid.Column="1"
+                                       Text="{Binding PrecioTexto}"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource Primary}" />
+
+                                <HorizontalStackLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Spacing="8">
+                                    <Label Text="{Binding Sku, StringFormat='SKU: {0}'}" FontSize="12" TextColor="{StaticResource TextMuted}" />
+                                    <Label Text="•" FontSize="12" TextColor="{StaticResource TextMuted}" />
+                                    <Label Text="{Binding MarcaNombre}" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                    <Label Text="•" FontSize="12" TextColor="{StaticResource TextMuted}" />
+                                    <Label Text="{Binding CategoriaNombre}" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                </HorizontalStackLayout>
+
+                                <Border Grid.Row="2" Grid.Column="0"
+                                        BackgroundColor="{Binding StockBadgeColor}"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 8"
+                                        Padding="10,4"
+                                        HorizontalOptions="Start">
+                                    <Label Text="{Binding StockTexto}"
+                                           TextColor="{Binding StockTextColor}"
+                                           FontSize="12"
+                                           FontAttributes="Bold" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+    </Grid>
+</ContentPage>

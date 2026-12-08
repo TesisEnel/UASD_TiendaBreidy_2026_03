@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="BonaoSells.AppAndroid.Views.LoginPage"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="{StaticResource Secondary}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24,48,24,32" Spacing="24" VerticalOptions="Center">
+
+            <!-- Marca y cabecera -->
+            <VerticalStackLayout Spacing="8" HorizontalOptions="Center">
+                <Border WidthRequest="76" HeightRequest="76"
+                        BackgroundColor="{StaticResource Primary}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 22"
+                        HorizontalOptions="Center">
+                    <Label Text="BS"
+                           FontSize="30"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource White}"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center" />
+                </Border>
+
+                <Label Text="BonaoSells"
+                       FontSize="28"
+                       FontAttributes="Bold"
+                       TextColor="{StaticResource White}"
+                       HorizontalOptions="Center" />
+
+                <Label Text="Gestión comercial y de inventario móvil"
+                       FontSize="14"
+                       TextColor="#CBD5E1"
+                       HorizontalOptions="Center" />
+            </VerticalStackLayout>
+
+            <!-- Tarjeta de Login -->
+            <Border Style="{StaticResource CardBorderStyle}" Padding="20">
+                <VerticalStackLayout Spacing="14">
+
+                    <Label Text="Iniciar sesión" Style="{StaticResource PageTitleStyle}" FontSize="20" />
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Usuario o correo electrónico" Style="{StaticResource MutedLabelStyle}" />
+                        <Border Stroke="{StaticResource BorderSubtle}" StrokeShape="RoundRectangle 12" Padding="12,2">
+                            <Entry Placeholder="Ej. mrodriguez o correo@bonaosells.do"
+                                   Text="{Binding UsuarioOCorreo}"
+                                   Keyboard="Email"
+                                   ReturnType="Next"
+                                   Style="{StaticResource InputEntryStyle}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Contraseña" Style="{StaticResource MutedLabelStyle}" />
+                        <Border Stroke="{StaticResource BorderSubtle}" StrokeShape="RoundRectangle 12" Padding="12,2">
+                            <Entry Placeholder="Ingresa tu contraseña"
+                                   Text="{Binding Contrasena}"
+                                   IsPassword="True"
+                                   ReturnType="Done"
+                                   Style="{StaticResource InputEntryStyle}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Banner de error -->
+                    <Border IsVisible="{Binding HasError}"
+                            BackgroundColor="{StaticResource DangerSoft}"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 10"
+                            Padding="12">
+                        <Label Text="{Binding ErrorMessage}"
+                               TextColor="{StaticResource Danger}"
+                               FontSize="13" />
+                    </Border>
+
+                    <Button Text="Entrar al sistema"
+                            Command="{Binding LoginCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Margin="0,6,0,0" />
+
+                    <ActivityIndicator IsRunning="{Binding IsBusy}"
+                                       IsVisible="{Binding IsBusy}"
+                                       Color="{StaticResource Primary}"
+                                       HorizontalOptions="Center" />
+
+                    <Button Text="Configurar servidor API"
+                            Command="{Binding ToggleApiConfigCommand}"
+                            BackgroundColor="Transparent"
+                            TextColor="{StaticResource Primary}"
+                            FontSize="13"
+                            HeightRequest="36" />
+
+                    <!-- Configuración rápida de URL de la API -->
+                    <VerticalStackLayout IsVisible="{Binding MostrarConfiguracionApi}" Spacing="8">
+                        <Label Text="URL de BonaoSells.API (emulador: http://10.0.2.2:5011)"
+                               FontSize="12"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Border Stroke="{StaticResource BorderSubtle}" StrokeShape="RoundRectangle 10" Padding="10,2">
+                            <Entry Text="{Binding ApiBaseUrl}"
+                                   Keyboard="Url"
+                                   Style="{StaticResource InputEntryStyle}" />
+                        </Border>
+                        <Button Text="Guardar URL"
+                                Command="{Binding GuardarUrlCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}" />
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
