@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "BonaoSells.slnx",
+    "projects": [
+      "BonaoSells.API\\BonaoSells.API.csproj",
+      "BonaoSells.Application\\BonaoSells.Application.csproj",
+      "BonaoSells.ApplicationTest\\BonaoSells.ApplicationTest.csproj",
+      "BonaoSells.Blazor\\BonaoSells.Blazor.csproj",
+      "BonaoSells.Infrastructure\\BonaoSells.Infrastructure.csproj",
+      "BonaoSells.WinForms\\BonaoSells.WinForms.csproj"
+    ]
+  }
+}

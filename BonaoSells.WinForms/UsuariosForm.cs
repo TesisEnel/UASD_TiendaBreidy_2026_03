@@ -5,6 +5,7 @@ namespace BonaoSells.WinForms
 {
     public partial class UsuariosForm : Form
     {
+        private readonly Button btnCambiarContrasena = new();
         private List<UsuarioDto> _usuarios = [];
         private List<EmpleadoDto> _empleados = [];
         private int? _usuarioSeleccionadoId;
@@ -13,22 +14,30 @@ namespace BonaoSells.WinForms
         {
             InitializeComponent();
             StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(896, 496);
+            dgvUsuarios.Height = 406;
 
             cmbEstado.Items.AddRange(["Activo", "Inactivo"]);
             cmbEstado.SelectedIndex = 0;
 
-            dgvUsuarios.ReadOnly = true;
-            dgvUsuarios.AllowUserToAddRows = false;
-            dgvUsuarios.AllowUserToDeleteRows = false;
-            dgvUsuarios.MultiSelect = false;
-            dgvUsuarios.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvUsuarios.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            NavigationHelper.AgregarBotonVolverHome(this, new Point(20, 398), new Size(260, 34));
+            FormHelper.ConfigurarGridSoloLectura(dgvUsuarios);
+
+            btnCambiarContrasena.Name = "btnCambiarContrasena";
+            btnCambiarContrasena.Text = "Cambiar contraseña";
+            btnCambiarContrasena.Location = new Point(20, 394);
+            btnCambiarContrasena.Size = new Size(260, 34);
+            btnCambiarContrasena.UseVisualStyleBackColor = true;
+            btnCambiarContrasena.Click += BtnCambiarContrasena_Click;
+            Controls.Add(btnCambiarContrasena);
+
+            NavigationHelper.AgregarBotonVolverHome(this, new Point(20, 436), new Size(260, 34));
 
             Load += UsuariosForm_Load;
             btnBuscar.Click += (_, _) => AplicarFiltro(txtBuscar.Text);
+            txtBuscar.TextChanged += (_, _) => AplicarFiltro(txtBuscar.Text);
             txtBuscar.KeyDown += TxtBuscar_KeyDown;
             dgvUsuarios.SelectionChanged += DgvUsuarios_SelectionChanged;
+            dgvUsuarios.CellClick += DgvUsuarios_SelectionChanged;
             btnNuevo.Click += (_, _) => LimpiarCampos();
             btnGuardar.Click += BtnGuardar_Click;
             btnEditar.Click += BtnEditar_Click;
@@ -110,7 +119,7 @@ namespace BonaoSells.WinForms
 
         private void DgvUsuarios_SelectionChanged(object? sender, EventArgs e)
         {
-            if (dgvUsuarios.CurrentRow?.DataBoundItem is not UsuarioGridItem item)
+            if (FormHelper.ObtenerSeleccionado<UsuarioGridItem>(dgvUsuarios) is not { } item)
                 return;
 
             _usuarioSeleccionadoId = item.UsuarioId;
@@ -240,6 +249,33 @@ namespace BonaoSells.WinForms
             await CargarDatosAsync();
         }
 
+        private async void BtnCambiarContrasena_Click(object? sender, EventArgs e)
+        {
+            if (_usuarioSeleccionadoId is null)
+            {
+                MessageBox.Show("Seleccione un usuario de la tabla para cambiar su contraseña.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var nueva = PromptHelper.PedirContrasena(this, $"Nueva contraseña para '{txtNombreUsuario.Text}'");
+            if (string.IsNullOrWhiteSpace(nueva))
+                return;
+
+            SetBotones(false);
+            var res = await ApiClient.PatchAsync(
+                $"api/usuarios/{_usuarioSeleccionadoId.Value}/contrasena",
+                new CambiarContrasenaRequest { NuevaContrasena = nueva });
+            SetBotones(true);
+
+            if (!res.Exito)
+            {
+                MessageBox.Show(res.MensajeError ?? "No se pudo cambiar la contraseña.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            MessageBox.Show("Contraseña actualizada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         private async void BtnEliminar_Click(object? sender, EventArgs e)
         {
             if (_usuarioSeleccionadoId is null)
@@ -308,6 +344,7 @@ namespace BonaoSells.WinForms
             btnActivar.Enabled = enabled;
             btnDesactivar.Enabled = enabled;
             btnEliminar.Enabled = enabled;
+            btnCambiarContrasena.Enabled = enabled;
         }
 
         private sealed class UsuarioGridItem

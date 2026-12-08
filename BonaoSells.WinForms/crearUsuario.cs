@@ -28,6 +28,11 @@ namespace BonaoSells.WinForms
 
         private void ConfigurarSelectorEmpleado()
         {
+            textBox1.Location = new Point(58, 74);
+            textBox1.Size = new Size(200, 25);
+            textBox2.Location = new Point(58, 140);
+            textBox2.Size = new Size(200, 25);
+
             lblEmpleado.AutoSize = true;
             lblEmpleado.Location = new Point(126, 184);
             lblEmpleado.Name = "lblEmpleado";
@@ -132,6 +137,7 @@ namespace BonaoSells.WinForms
 
         private void label2_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
     }
 }

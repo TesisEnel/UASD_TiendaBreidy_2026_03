@@ -5,7 +5,8 @@
         [Fact]
         public void Test1()
         {
-            Assert.Equal(1, 1);
+            var dto = new BonaoSells.Application.DTOs.CategoriaDto { Nombre = "General" };
+            Assert.Equal("General", dto.Nombre);
         }
     }
 }

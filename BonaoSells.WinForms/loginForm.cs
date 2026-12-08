@@ -80,10 +80,12 @@ namespace BonaoSells.WinForms
 
         private void label2_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void label1_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void label3_Click(object sender, EventArgs e)
@@ -94,10 +96,12 @@ namespace BonaoSells.WinForms
 
         private void label2_Click_1(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void lblEstadoLogin_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
     }
 }

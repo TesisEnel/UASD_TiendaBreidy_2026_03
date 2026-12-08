@@ -39,13 +39,13 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @if (EmpleadosFiltrados.Count == 0)
+                    @if (ObtenerEmpleadosFiltrados().Count == 0)
                     {
                         <tr><td colspan="6" class="text-center text-muted py-4">No se encontraron empleados.</td></tr>
                     }
                     else
                     {
-                        @foreach (var e in EmpleadosFiltrados)
+                        @foreach (var e in ObtenerEmpleadosFiltrados())
                         {
                             <tr>
                                 <td class="fw-semibold">@e.NombreCompleto</td>
@@ -195,7 +195,7 @@ else
     private EmpleadoModel? empleadoDetalle;
     private EmpleadoModel? empleadoAEliminar;
 
-    private List<EmpleadoModel> EmpleadosFiltrados => string.IsNullOrWhiteSpace(busqueda)
+    private List<EmpleadoModel> ObtenerEmpleadosFiltrados() => string.IsNullOrWhiteSpace(busqueda)
         ? empleados
         : empleados.Where(e =>
             e.NombreCompleto.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||

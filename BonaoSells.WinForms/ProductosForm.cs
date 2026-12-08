@@ -11,6 +11,12 @@ namespace BonaoSells.WinForms
         private readonly NumericUpDown numPrecio = new();
         private readonly ComboBox cmbCategoria = new();
         private readonly ComboBox cmbMarca = new();
+        private readonly Label lblPuntoReorden = new();
+        private readonly NumericUpDown numPuntoReorden = new();
+        private readonly Label lblItbis = new();
+        private readonly NumericUpDown numItbis = new();
+        private readonly Label lblGarantia = new();
+        private readonly TextBox txtGarantia = new();
 
         private List<ProductoDto> _productos = [];
         private List<CategoriaDto> _categorias = [];
@@ -31,6 +37,7 @@ namespace BonaoSells.WinForms
             txtBuscar.KeyDown += TxtBuscar_KeyDown;
             txtBuscar.TextChanged += textBox1_TextChanged;
             dgvProductos.SelectionChanged += DgvProductos_SelectionChanged;
+            dgvProductos.CellClick += DgvProductos_SelectionChanged;
             btnNuevoProducto.Click += BtnNuevoProducto_Click;
             btnEditar.Click += BtnEditar_Click;
             btnEliminarProducto.Click += BtnEliminarProducto_Click;
@@ -77,23 +84,53 @@ namespace BonaoSells.WinForms
             cmbMarca.Size = new Size(252, 25);
             cmbMarca.TabIndex = 33;
 
+            lblPuntoReorden.AutoSize = true;
+            lblPuntoReorden.Location = new Point(26, 430);
+            lblPuntoReorden.Text = "Reorden:";
+
+            numPuntoReorden.Location = new Point(108, 427);
+            numPuntoReorden.Size = new Size(85, 25);
+            numPuntoReorden.Maximum = 999_999;
+            numPuntoReorden.TabIndex = 34;
+
+            lblItbis.AutoSize = true;
+            lblItbis.Location = new Point(204, 430);
+            lblItbis.Text = "ITBIS:";
+
+            numItbis.Location = new Point(250, 427);
+            numItbis.Size = new Size(110, 25);
+            numItbis.DecimalPlaces = 2;
+            numItbis.Increment = 0.01m;
+            numItbis.Maximum = 100m;
+            numItbis.Value = 0.18m;
+            numItbis.TabIndex = 35;
+
+            lblGarantia.AutoSize = true;
+            lblGarantia.Location = new Point(26, 460);
+            lblGarantia.Text = "Garantía:";
+
+            txtGarantia.Location = new Point(108, 457);
+            txtGarantia.Size = new Size(252, 25);
+            txtGarantia.TabIndex = 36;
+
             grpDatosProducto.Controls.Add(txtDetalleDescripcion);
             grpDatosProducto.Controls.Add(numCosto);
             grpDatosProducto.Controls.Add(numStock);
             grpDatosProducto.Controls.Add(numPrecio);
             grpDatosProducto.Controls.Add(cmbCategoria);
             grpDatosProducto.Controls.Add(cmbMarca);
+            grpDatosProducto.Controls.Add(lblPuntoReorden);
+            grpDatosProducto.Controls.Add(numPuntoReorden);
+            grpDatosProducto.Controls.Add(lblItbis);
+            grpDatosProducto.Controls.Add(numItbis);
+            grpDatosProducto.Controls.Add(lblGarantia);
+            grpDatosProducto.Controls.Add(txtGarantia);
         }
 
         private void ConfigurarGrid()
         {
             dgvProductos.Height = 480;
-            dgvProductos.ReadOnly = true;
-            dgvProductos.AllowUserToAddRows = false;
-            dgvProductos.AllowUserToDeleteRows = false;
-            dgvProductos.MultiSelect = false;
-            dgvProductos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvProductos.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            FormHelper.ConfigurarGridSoloLectura(dgvProductos);
         }
 
         private async void ProductosForm_Load(object sender, EventArgs e)
@@ -163,48 +200,56 @@ namespace BonaoSells.WinForms
         private void AplicarFiltro(string filtro)
         {
             var termino = filtro.Trim();
-            var lista = string.IsNullOrWhiteSpace(termino)
-                ? _productos
-                : _productos.Where(p =>
+            var lista = _productos
+                .Where(p =>
+                    string.IsNullOrWhiteSpace(termino) ||
                     (!string.IsNullOrEmpty(p.Sku) && p.Sku.Contains(termino, StringComparison.OrdinalIgnoreCase)) ||
                     (!string.IsNullOrEmpty(p.Nombre) && p.Nombre.Contains(termino, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(p.Descripcion) && p.Descripcion.Contains(termino, StringComparison.OrdinalIgnoreCase)))
-                    .ToList();
+                    (!string.IsNullOrEmpty(p.Descripcion) && p.Descripcion.Contains(termino, StringComparison.OrdinalIgnoreCase)) ||
+                    ObtenerNombreCategoria(p.CategoriaId).Contains(termino, StringComparison.OrdinalIgnoreCase) ||
+                    ObtenerNombreMarca(p.MarcaId).Contains(termino, StringComparison.OrdinalIgnoreCase))
+                .Select(p => new ProductoGridItem
+                {
+                    ProductoId = p.ProductoId,
+                    Sku = p.Sku ?? "-",
+                    Nombre = p.Nombre ?? "-",
+                    Categoria = ObtenerNombreCategoria(p.CategoriaId),
+                    Marca = ObtenerNombreMarca(p.MarcaId),
+                    Costo = p.Costo,
+                    Precio = p.Precio,
+                    Stock = p.Stock ?? 0
+                })
+                .ToList();
 
             dgvProductos.DataSource = null;
             dgvProductos.DataSource = lista;
 
-            OcultarColumna(nameof(ProductoDto.CategoriaId));
-            OcultarColumna(nameof(ProductoDto.MarcaId));
-            OcultarColumna(nameof(ProductoDto.PuntoReorden));
-            OcultarColumna(nameof(ProductoDto.Garantia));
-            OcultarColumna(nameof(ProductoDto.MargenGanancia));
-            OcultarColumna(nameof(ProductoDto.Itbis));
-
-            if (dgvProductos.Columns[nameof(ProductoDto.ProductoId)] is DataGridViewColumn idCol)
+            if (dgvProductos.Columns[nameof(ProductoGridItem.ProductoId)] is DataGridViewColumn idCol)
             {
                 idCol.HeaderText = "ID";
                 idCol.FillWeight = 35;
             }
-            if (dgvProductos.Columns[nameof(ProductoDto.Sku)] is DataGridViewColumn skuCol)
+            if (dgvProductos.Columns[nameof(ProductoGridItem.Sku)] is DataGridViewColumn skuCol)
                 skuCol.HeaderText = "SKU";
-            if (dgvProductos.Columns[nameof(ProductoDto.Nombre)] is DataGridViewColumn nomCol)
-                nomCol.HeaderText = "Nombre";
-            if (dgvProductos.Columns[nameof(ProductoDto.Descripcion)] is DataGridViewColumn descCol)
-                descCol.HeaderText = "Descripción";
+            if (dgvProductos.Columns[nameof(ProductoGridItem.Categoria)] is DataGridViewColumn catCol)
+                catCol.HeaderText = "Categoría";
 
             LimpiarCampos();
         }
 
-        private void OcultarColumna(string nombreColumna)
-        {
-            if (dgvProductos.Columns[nombreColumna] is DataGridViewColumn col)
-                col.Visible = false;
-        }
+        private string ObtenerNombreCategoria(int categoriaId) =>
+            _categorias.FirstOrDefault(c => c.CategoriaId == categoriaId)?.Nombre ?? "-";
+
+        private string ObtenerNombreMarca(int marcaId) =>
+            _marcas.FirstOrDefault(m => m.MarcaId == marcaId)?.Nombre ?? "-";
 
         private void DgvProductos_SelectionChanged(object? sender, EventArgs e)
         {
-            if (dgvProductos.CurrentRow?.DataBoundItem is not ProductoDto producto)
+            if (FormHelper.ObtenerSeleccionado<ProductoGridItem>(dgvProductos) is not { } item)
+                return;
+
+            var producto = _productos.FirstOrDefault(p => p.ProductoId == item.ProductoId);
+            if (producto == null)
                 return;
 
             _productoSeleccionadoId = producto.ProductoId;
@@ -214,6 +259,9 @@ namespace BonaoSells.WinForms
             numCosto.Value = ClampDecimal(producto.Costo, numCosto.Minimum, numCosto.Maximum);
             numStock.Value = ClampDecimal(producto.Stock ?? 0, numStock.Minimum, numStock.Maximum);
             numPrecio.Value = ClampDecimal(producto.Precio, numPrecio.Minimum, numPrecio.Maximum);
+            numPuntoReorden.Value = ClampDecimal(producto.PuntoReorden ?? 0, numPuntoReorden.Minimum, numPuntoReorden.Maximum);
+            numItbis.Value = ClampDecimal(producto.Itbis ?? 0.18m, numItbis.Minimum, numItbis.Maximum);
+            txtGarantia.Text = producto.Garantia ?? string.Empty;
 
             if (_categorias.Any(c => c.CategoriaId == producto.CategoriaId))
                 cmbCategoria.SelectedValue = producto.CategoriaId;
@@ -370,15 +418,23 @@ namespace BonaoSells.WinForms
                 return false;
             }
 
+            decimal? margen = numCosto.Value > 0
+                ? Math.Round((numPrecio.Value - numCosto.Value) / numCosto.Value * 100m, 2)
+                : null;
+
             dto = new ProductoDto
             {
                 ProductoId = idExistente,
                 Sku = sku,
                 Nombre = nombre,
-                Descripcion = string.IsNullOrWhiteSpace(txtDetalleDescripcion.Text) ? null : txtDetalleDescripcion.Text.Trim(),
+                Descripcion = FormHelper.TextoONull(txtDetalleDescripcion.Text),
                 Costo = numCosto.Value,
                 Precio = numPrecio.Value,
                 Stock = (int)numStock.Value,
+                PuntoReorden = (int)numPuntoReorden.Value,
+                Garantia = FormHelper.TextoONull(txtGarantia.Text),
+                MargenGanancia = margen,
+                Itbis = numItbis.Value,
                 CategoriaId = categoriaId,
                 MarcaId = marcaId
             };
@@ -395,6 +451,9 @@ namespace BonaoSells.WinForms
             numCosto.Value = 0;
             numStock.Value = 0;
             numPrecio.Value = 0;
+            numPuntoReorden.Value = 0;
+            numItbis.Value = 0.18m;
+            txtGarantia.Clear();
             if (cmbCategoria.Items.Count > 0)
                 cmbCategoria.SelectedIndex = 0;
             if (cmbMarca.Items.Count > 0)
@@ -412,18 +471,34 @@ namespace BonaoSells.WinForms
 
         private void panelContenido_Paint(object sender, PaintEventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void lblUsuarioActual_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
         }
 
         private void textBox1_TextChanged(object? sender, EventArgs e)
         {
+            AplicarFiltro(txtBuscar.Text);
         }
 
         private void lblRolUsuario_Click(object sender, EventArgs e)
         {
+            // Evento requerido por el diseñador de Windows Forms; no requiere lógica adicional.
+        }
+
+        private sealed class ProductoGridItem
+        {
+            public int ProductoId { get; init; }
+            public string Sku { get; init; } = string.Empty;
+            public string Nombre { get; init; } = string.Empty;
+            public string Categoria { get; init; } = string.Empty;
+            public string Marca { get; init; } = string.Empty;
+            public decimal Costo { get; init; }
+            public decimal Precio { get; init; }
+            public int Stock { get; init; }
         }
     }
 }

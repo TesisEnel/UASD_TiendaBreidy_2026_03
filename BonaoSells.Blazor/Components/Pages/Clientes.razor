@@ -58,13 +58,13 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @if (ClientesFiltrados.Count == 0)
+                    @if (ObtenerClientesFiltrados().Count == 0)
                     {
                         <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron clientes.</td></tr>
                     }
                     else
                     {
-                        @foreach (var cli in ClientesFiltrados)
+                        @foreach (var cli in ObtenerClientesFiltrados())
                         {
                             <tr>
                                 <td class="text-muted small">@(cli.DocumentoIdentidad ?? "-")</td>
@@ -187,7 +187,7 @@ else
     private ClienteModel formModel = new();
     private ClienteModel? clienteAEliminar;
 
-    private List<ClienteModel> ClientesFiltrados => clientes.Where(c =>
+    private List<ClienteModel> ObtenerClientesFiltrados() => clientes.Where(c =>
     {
         if (filtroCiudadId > 0 && c.CiudadId != filtroCiudadId)
             return false;

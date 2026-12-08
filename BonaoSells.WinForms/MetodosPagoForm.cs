@@ -13,21 +13,20 @@ namespace BonaoSells.WinForms
             InitializeComponent();
             StartPosition = FormStartPosition.CenterScreen;
 
-            cmbEstado.Items.AddRange(["Activo", "Inactivo"]);
+            lblEstado.Visible = false;
+            cmbEstado.Visible = false;
+            cmbEstado.Items.AddRange(["Activo"]);
             cmbEstado.SelectedIndex = 0;
 
-            dgvMetodosPago.ReadOnly = true;
-            dgvMetodosPago.AllowUserToAddRows = false;
-            dgvMetodosPago.AllowUserToDeleteRows = false;
-            dgvMetodosPago.MultiSelect = false;
-            dgvMetodosPago.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvMetodosPago.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            FormHelper.ConfigurarGridSoloLectura(dgvMetodosPago);
             NavigationHelper.AgregarBotonVolverHome(this, new Point(20, 340), new Size(260, 34));
 
             Load += MetodosPagoForm_Load;
             btnBuscar.Click += (_, _) => AplicarFiltro(txtBuscar.Text);
+            txtBuscar.TextChanged += (_, _) => AplicarFiltro(txtBuscar.Text);
             txtBuscar.KeyDown += TxtBuscar_KeyDown;
             dgvMetodosPago.SelectionChanged += DgvMetodosPago_SelectionChanged;
+            dgvMetodosPago.CellClick += DgvMetodosPago_SelectionChanged;
             btnNuevo.Click += (_, _) => LimpiarCampos();
             btnGuardar.Click += BtnGuardar_Click;
             btnEditar.Click += BtnEditar_Click;
@@ -61,8 +60,7 @@ namespace BonaoSells.WinForms
                 .Select(m => new MetodoPagoGridItem
                 {
                     MetodoPagoId = m.MetodoPagoId,
-                    Nombre = m.Nombre,
-                    Estado = "Activo"
+                    Nombre = m.Nombre
                 })
                 .ToList();
 
@@ -80,7 +78,7 @@ namespace BonaoSells.WinForms
 
         private void DgvMetodosPago_SelectionChanged(object? sender, EventArgs e)
         {
-            if (dgvMetodosPago.CurrentRow?.DataBoundItem is not MetodoPagoGridItem item)
+            if (FormHelper.ObtenerSeleccionado<MetodoPagoGridItem>(dgvMetodosPago) is not { } item)
                 return;
 
             _metodoSeleccionadoId = item.MetodoPagoId;
@@ -211,7 +209,6 @@ namespace BonaoSells.WinForms
         {
             public int MetodoPagoId { get; init; }
             public string Nombre { get; init; } = string.Empty;
-            public string Estado { get; init; } = string.Empty;
         }
     }
 }

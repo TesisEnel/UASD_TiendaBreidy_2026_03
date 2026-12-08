@@ -1,18 +1,213 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Text;
-using System.Windows.Forms;
+﻿using BonaoSells.WinForms.Models;
+using BonaoSells.WinForms.Services;
 
 namespace BonaoSells.WinForms
 {
     public partial class ClientesForm : Form
     {
+        private List<ClienteDto> _clientes = [];
+        private List<CiudadDto> _ciudades = [];
+        private int? _clienteSeleccionadoId;
+        private readonly CrudFormHelper<ClienteDto> _crud;
+
         public ClientesForm()
         {
             InitializeComponent();
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "BonaoSells - Clientes";
+            ClientSize = new Size(696, 585);
+
+            cmbCiudad.DropDownStyle = ComboBoxStyle.DropDownList;
+            dtpFechaRegistro.Format = DateTimePickerFormat.Short;
+
+            NavigationHelper.AgregarBotonVolverHome(this, new Point(80, 538), new Size(517, 34));
+
+            _crud = new CrudFormHelper<ClienteDto>(
+                owner: this,
+                endpoint: "api/clientes",
+                nombreEntidad: "Cliente",
+                esFemenino: false,
+                obtenerIdSeleccionado: () => _clienteSeleccionadoId,
+                tryConstruirDto: TryConstruirDto,
+                obtenerNombreParaEliminar: () => txtNombreCompleto.Text,
+                recargarAsync: CargarDatosAsync,
+                btnNuevo, btnGuardar, btnEditar, btnEliminar, btnCancelar);
+
+            _crud.ConfigurarEventosBasicos(
+                dgvClientes,
+                txtBuscar,
+                btnBuscar,
+                AplicarFiltro,
+                DgvClientes_SelectionChanged,
+                LimpiarCampos);
+
+            Load += ClientesForm_Load;
+        }
+
+        private async void ClientesForm_Load(object? sender, EventArgs e)
+        {
+            await CargarDatosAsync();
+        }
+
+        private async Task CargarDatosAsync()
+        {
+            var ciudadesTask = ApiClient.GetListAsync<CiudadDto>("api/ciudades");
+            var clientesTask = ApiClient.GetListAsync<ClienteDto>("api/clientes");
+            await Task.WhenAll(ciudadesTask, clientesTask);
+
+            var ciuRes = await ciudadesTask;
+            if (ciuRes.Exito && ciuRes.Data != null)
+            {
+                _ciudades = ciuRes.Data;
+                var opciones = new List<CiudadDto> { new() { CiudadId = 0, Nombre = "(Sin ciudad)" } };
+                opciones.AddRange(_ciudades);
+                cmbCiudad.DataSource = opciones;
+                cmbCiudad.DisplayMember = nameof(CiudadDto.Nombre);
+                cmbCiudad.ValueMember = nameof(CiudadDto.CiudadId);
+            }
+
+            var cliRes = await clientesTask;
+            if (!cliRes.Exito || cliRes.Data == null)
+            {
+                MessageBox.Show(cliRes.MensajeError ?? "No se pudieron cargar los clientes.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            _clientes = cliRes.Data;
+            AplicarFiltro(txtBuscar.Text);
+        }
+
+        private void AplicarFiltro(string filtro)
+        {
+            var term = filtro.Trim();
+            var lista = _clientes
+                .Where(c =>
+                    string.IsNullOrWhiteSpace(term) ||
+                    (!string.IsNullOrEmpty(c.NombreCompleto) && c.NombreCompleto.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(c.DocumentoIdentidad) && c.DocumentoIdentidad.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(c.Email) && c.Email.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(c.Telefono) && c.Telefono.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    ObtenerNombreCiudad(c.CiudadId).Contains(term, StringComparison.OrdinalIgnoreCase))
+                .Select(c => new ClienteGridItem
+                {
+                    ClienteId = c.ClienteId,
+                    NombreCompleto = c.NombreCompleto ?? string.Empty,
+                    DocumentoIdentidad = c.DocumentoIdentidad ?? "-",
+                    Telefono = c.Telefono ?? "-",
+                    Email = c.Email ?? "-",
+                    Ciudad = ObtenerNombreCiudad(c.CiudadId),
+                    FechaRegistro = c.FechaRegistro?.ToString("dd/MM/yyyy") ?? "-"
+                })
+                .ToList();
+
+            dgvClientes.DataSource = null;
+            dgvClientes.DataSource = lista;
+
+            if (dgvClientes.Columns[nameof(ClienteGridItem.ClienteId)] is DataGridViewColumn idCol)
+            {
+                idCol.HeaderText = "ID";
+                idCol.FillWeight = 30;
+            }
+            if (dgvClientes.Columns[nameof(ClienteGridItem.NombreCompleto)] is DataGridViewColumn nomCol)
+                nomCol.HeaderText = "Nombre";
+            if (dgvClientes.Columns[nameof(ClienteGridItem.DocumentoIdentidad)] is DataGridViewColumn docCol)
+                docCol.HeaderText = "Documento";
+            if (dgvClientes.Columns[nameof(ClienteGridItem.FechaRegistro)] is DataGridViewColumn fecCol)
+                fecCol.HeaderText = "Registro";
+
+            LimpiarCampos();
+        }
+
+        private string ObtenerNombreCiudad(int? ciudadId) =>
+            ciudadId.HasValue
+                ? _ciudades.FirstOrDefault(c => c.CiudadId == ciudadId.Value)?.Nombre ?? "-"
+                : "-";
+
+        private void DgvClientes_SelectionChanged(object? sender, EventArgs e)
+        {
+            if (FormHelper.ObtenerSeleccionado<ClienteGridItem>(dgvClientes) is not { } item)
+                return;
+
+            var cliente = _clientes.FirstOrDefault(c => c.ClienteId == item.ClienteId);
+            if (cliente == null)
+                return;
+
+            _clienteSeleccionadoId = cliente.ClienteId;
+            txtNombreCompleto.Text = cliente.NombreCompleto ?? string.Empty;
+            txtDocumentoIdentidad.Text = cliente.DocumentoIdentidad ?? string.Empty;
+            txtEmail.Text = cliente.Email ?? string.Empty;
+            mtxtTelefono.Text = cliente.Telefono ?? string.Empty;
+            txtDireccion.Text = cliente.Direccion ?? string.Empty;
+            dtpFechaRegistro.Value = cliente.FechaRegistro.HasValue
+                ? cliente.FechaRegistro.Value.ToDateTime(TimeOnly.MinValue)
+                : DateTime.Today;
+
+            if (cliente.CiudadId.HasValue && _ciudades.Any(c => c.CiudadId == cliente.CiudadId.Value))
+                cmbCiudad.SelectedValue = cliente.CiudadId.Value;
+            else if (cmbCiudad.Items.Count > 0)
+                cmbCiudad.SelectedIndex = 0;
+        }
+
+        private bool TryConstruirDto(int idExistente, out ClienteDto dto)
+        {
+            dto = new ClienteDto();
+
+            var nombre = txtNombreCompleto.Text.Trim();
+            if (string.IsNullOrWhiteSpace(nombre))
+            {
+                MessageBox.Show("El nombre completo del cliente es obligatorio.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtNombreCompleto.Focus();
+                return false;
+            }
+
+            var email = FormHelper.TextoONull(txtEmail.Text);
+            if (!FormHelper.EsEmailValido(email))
+            {
+                MessageBox.Show("El correo electrónico no tiene un formato válido.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtEmail.Focus();
+                return false;
+            }
+
+            int? ciudadId = cmbCiudad.SelectedValue is int cid && cid > 0 ? cid : null;
+
+            dto = new ClienteDto
+            {
+                ClienteId = idExistente,
+                NombreCompleto = nombre,
+                DocumentoIdentidad = FormHelper.TextoONull(txtDocumentoIdentidad.Text),
+                Email = email,
+                Telefono = FormHelper.TextoONull(mtxtTelefono.Text),
+                Direccion = FormHelper.TextoONull(txtDireccion.Text),
+                FechaRegistro = DateOnly.FromDateTime(dtpFechaRegistro.Value),
+                CiudadId = ciudadId
+            };
+            return true;
+        }
+
+        private void LimpiarCampos()
+        {
+            _clienteSeleccionadoId = null;
+            txtNombreCompleto.Clear();
+            txtDocumentoIdentidad.Clear();
+            txtEmail.Clear();
+            mtxtTelefono.Clear();
+            txtDireccion.Clear();
+            dtpFechaRegistro.Value = DateTime.Today;
+            if (cmbCiudad.Items.Count > 0)
+                cmbCiudad.SelectedIndex = 0;
+            dgvClientes.ClearSelection();
+            txtNombreCompleto.Focus();
+        }
+
+        private sealed class ClienteGridItem
+        {
+            public int ClienteId { get; init; }
+            public string NombreCompleto { get; init; } = string.Empty;
+            public string DocumentoIdentidad { get; init; } = string.Empty;
+            public string Telefono { get; init; } = string.Empty;
+            public string Email { get; init; } = string.Empty;
+            public string Ciudad { get; init; } = string.Empty;
+            public string FechaRegistro { get; init; } = string.Empty;
         }
     }
 }

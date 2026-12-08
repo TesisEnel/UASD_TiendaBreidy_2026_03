@@ -15,11 +15,11 @@
 
 <AlertBanner @bind-MensajeError="mensajeError" @bind-MensajeExito="mensajeExito" />
 
-@if (!cargando && ProductosReposicion.Count > 0)
+@if (!cargando && ObtenerProductosReposicion().Count > 0)
 {
     <div class="alert alert-warning shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
-            <strong>Alerta de reposición:</strong> Hay <strong>@ProductosReposicion.Count</strong> producto(s) con existencias en o por debajo de su punto de reorden.
+            <strong>Alerta de reposición:</strong> Hay <strong>@ObtenerProductosReposicion().Count</strong> producto(s) con existencias en o por debajo de su punto de reorden.
         </div>
         <button class="btn btn-warning btn-sm fw-semibold" @onclick='() => { tabActiva = "existencias"; filtroStock = "bajo"; }'>
             Ver productos en alerta
@@ -35,7 +35,7 @@
     </li>
     <li class="nav-item">
         <button class="nav-link @(tabActiva == "movimientos" ? "active fw-semibold" : "")" @onclick='() => tabActiva = "movimientos"'>
-            Entradas y Salidas (@Movimientos.Count)
+            Entradas y Salidas (@ObtenerMovimientos().Count)
         </button>
     </li>
 </ul>
@@ -81,13 +81,13 @@ else if (tabActiva == "existencias")
                     </tr>
                 </thead>
                 <tbody>
-                    @if (ExistenciasFiltradas.Count == 0)
+                    @if (ObtenerExistenciasFiltradas().Count == 0)
                     {
                         <tr><td colspan="8" class="text-center text-muted py-4">No hay productos que coincidan con el filtro.</td></tr>
                     }
                     else
                     {
-                        @foreach (var p in ExistenciasFiltradas)
+                        @foreach (var p in ObtenerExistenciasFiltradas())
                         {
                             var stock = p.Stock ?? 0;
                             var reorden = p.PuntoReorden ?? 0;
@@ -163,13 +163,13 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @if (MovimientosFiltrados.Count == 0)
+                    @if (ObtenerMovimientosFiltrados().Count == 0)
                     {
                         <tr><td colspan="6" class="text-center text-muted py-4">No hay movimientos de inventario registrados en Compras o Ventas.</td></tr>
                     }
                     else
                     {
-                        @foreach (var m in MovimientosFiltrados)
+                        @foreach (var m in ObtenerMovimientosFiltrados())
                         {
                             <tr>
                                 <td>
@@ -242,10 +242,10 @@ else
     private int ajusteStockValor;
     private int ajusteReordenValor;
 
-    private List<ProductoModel> ProductosReposicion =>
+    private List<ProductoModel> ObtenerProductosReposicion() =>
         productos.Where(p => (p.Stock ?? 0) <= (p.PuntoReorden ?? 0)).ToList();
 
-    private List<ProductoModel> ExistenciasFiltradas => productos.Where(p =>
+    private List<ProductoModel> ObtenerExistenciasFiltradas() => productos.Where(p =>
     {
         var stock = p.Stock ?? 0;
         var reorden = p.PuntoReorden ?? 0;
@@ -264,44 +264,41 @@ else
         return true;
     }).OrderBy(p => p.Stock ?? 0).ToList();
 
-    private List<MovimientoInventarioItem> Movimientos
+    private List<MovimientoInventarioItem> ObtenerMovimientos()
     {
-        get
+        var list = new List<MovimientoInventarioItem>();
+        foreach (var d in compraDetalles)
         {
-            var list = new List<MovimientoInventarioItem>();
-            foreach (var d in compraDetalles)
+            var compra = compras.FirstOrDefault(c => c.CompraId == d.CompraId);
+            list.Add(new MovimientoInventarioItem
             {
-                var compra = compras.FirstOrDefault(c => c.CompraId == d.CompraId);
-                list.Add(new MovimientoInventarioItem
-                {
-                    Tipo = "Entrada",
-                    Fecha = compra?.Fecha ?? DateTime.MinValue,
-                    Referencia = $"Compra #{d.CompraId} ({compra?.Estado ?? "Pendiente"})",
-                    ProductoId = d.ProductoId,
-                    ProductoNombre = productos.FirstOrDefault(p => p.ProductoId == d.ProductoId)?.Nombre ?? $"Producto #{d.ProductoId}",
-                    Cantidad = d.Cantidad ?? 0,
-                    MontoUnitario = d.CostoUnitario
-                });
-            }
-            foreach (var d in ventaDetalles)
-            {
-                var venta = ventas.FirstOrDefault(v => v.VentaId == d.VentaId);
-                list.Add(new MovimientoInventarioItem
-                {
-                    Tipo = "Salida",
-                    Fecha = venta?.Fecha ?? DateTime.MinValue,
-                    Referencia = $"Venta #{d.VentaId}",
-                    ProductoId = d.ProductoId,
-                    ProductoNombre = productos.FirstOrDefault(p => p.ProductoId == d.ProductoId)?.Nombre ?? $"Producto #{d.ProductoId}",
-                    Cantidad = d.Cantidad ?? 0,
-                    MontoUnitario = d.Precio
-                });
-            }
-            return list.OrderByDescending(m => m.Fecha).ToList();
+                Tipo = "Entrada",
+                Fecha = compra?.Fecha ?? DateTime.MinValue,
+                Referencia = $"Compra #{d.CompraId} ({compra?.Estado ?? "Pendiente"})",
+                ProductoId = d.ProductoId,
+                ProductoNombre = productos.FirstOrDefault(p => p.ProductoId == d.ProductoId)?.Nombre ?? $"Producto #{d.ProductoId}",
+                Cantidad = d.Cantidad ?? 0,
+                MontoUnitario = d.CostoUnitario
+            });
         }
+        foreach (var d in ventaDetalles)
+        {
+            var venta = ventas.FirstOrDefault(v => v.VentaId == d.VentaId);
+            list.Add(new MovimientoInventarioItem
+            {
+                Tipo = "Salida",
+                Fecha = venta?.Fecha ?? DateTime.MinValue,
+                Referencia = $"Venta #{d.VentaId}",
+                ProductoId = d.ProductoId,
+                ProductoNombre = productos.FirstOrDefault(p => p.ProductoId == d.ProductoId)?.Nombre ?? $"Producto #{d.ProductoId}",
+                Cantidad = d.Cantidad ?? 0,
+                MontoUnitario = d.Precio
+            });
+        }
+        return list.OrderByDescending(m => m.Fecha).ToList();
     }
 
-    private List<MovimientoInventarioItem> MovimientosFiltrados => Movimientos.Where(m =>
+    private List<MovimientoInventarioItem> ObtenerMovimientosFiltrados() => ObtenerMovimientos().Where(m =>
     {
         if (!string.IsNullOrWhiteSpace(filtroTipoMovimiento) && m.Tipo != filtroTipoMovimiento)
             return false;

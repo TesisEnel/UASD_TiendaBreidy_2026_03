@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:BonaoSells.AppAndroid.Models"
+             x:Class="BonaoSells.AppAndroid.Views.VentasPage"
+             Title="Ventas">
+
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16" RowSpacing="12">
+
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <Label Grid.Column="0" Text="Historial de Ventas" Style="{StaticResource PageTitleStyle}" VerticalOptions="Center" />
+            <Button Grid.Column="1"
+                    Text="+ Nueva venta"
+                    Command="{Binding ToggleFormularioCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    HeightRequest="42"
+                    Padding="14,0" />
+        </Grid>
+
+        <!-- Formulario rápido de venta -->
+        <Border Grid.Row="1"
+                IsVisible="{Binding MostrarFormulario}"
+                Style="{StaticResource CardBorderStyle}"
+                Padding="16">
+            <VerticalStackLayout Spacing="10">
+                <Label Text="Registrar nueva venta" Style="{StaticResource SectionTitleStyle}" />
+
+                <Label Text="Cliente" Style="{StaticResource MutedLabelStyle}" />
+                <Picker ItemsSource="{Binding ClientesDisponibles}"
+                        ItemDisplayBinding="{Binding NombreCompleto}"
+                        SelectedItem="{Binding ClienteSeleccionado}"
+                        Title="Selecciona un cliente" />
+
+                <Label Text="Producto" Style="{StaticResource MutedLabelStyle}" />
+                <Picker ItemsSource="{Binding ProductosDisponibles}"
+                        ItemDisplayBinding="{Binding Nombre}"
+                        SelectedItem="{Binding ProductoSeleccionado}"
+                        Title="Selecciona un producto" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <VerticalStackLayout Grid.Column="0" Spacing="4">
+                        <Label Text="Cantidad" Style="{StaticResource MutedLabelStyle}" />
+                        <Entry Text="{Binding Cantidad}" Keyboard="Numeric" Style="{StaticResource InputEntryStyle}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Label Text="Método de pago" Style="{StaticResource MutedLabelStyle}" />
+                        <Picker ItemsSource="{Binding MetodosPagoDisponibles}"
+                                ItemDisplayBinding="{Binding Nombre}"
+                                SelectedItem="{Binding MetodoPagoSeleccionado}"
+                                Title="Pago" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Label Text="Comprobante Fiscal (opcional)" Style="{StaticResource MutedLabelStyle}" />
+                <Entry Placeholder="Ej. B0200000105" Text="{Binding ComprobanteFiscal}" Style="{StaticResource InputEntryStyle}" />
+
+                <Border BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10">
+                    <Label Text="{Binding ResumenCalculo}" TextColor="{StaticResource PrimaryDark}" FontSize="13" FontAttributes="Bold" />
+                </Border>
+
+                <Button Text="Guardar venta" Command="{Binding RegistrarVentaCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+            </VerticalStackLayout>
+        </Border>
+
+        <StackLayout Grid.Row="1" IsVisible="{Binding HasSuccess}" Margin="0,4,0,0">
+            <Border BackgroundColor="{StaticResource AccentSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="12">
+                <Label Text="{Binding MensajeExito}" TextColor="#047857" FontSize="13" FontAttributes="Bold" />
+            </Border>
+        </StackLayout>
+
+        <RefreshView Grid.Row="2" IsRefreshing="{Binding IsBusy}" Command="{Binding RefreshCommand}">
+            <CollectionView ItemsSource="{Binding Ventas}" EmptyView="No hay ventas registradas.">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:VentaDisplayModel">
+                        <Border Style="{StaticResource CardBorderStyle}" Padding="14">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                                <Label Grid.Row="0" Grid.Column="0"
+                                       Text="{Binding ClienteNombre}"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource TextPrimary}" />
+                                <Label Grid.Row="0" Grid.Column="1"
+                                       Text="{Binding TotalTexto}"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource Primary}" />
+                                <Label Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                                       Text="{Binding DesgloseTexto}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource TextSecondary}" />
+                                <HorizontalStackLayout Grid.Row="2" Grid.Column="0" Spacing="8">
+                                    <Label Text="{Binding Comprobante}" FontSize="12" TextColor="{StaticResource TextMuted}" />
+                                    <Label Text="•" FontSize="12" TextColor="{StaticResource TextMuted}" />
+                                    <Label Text="{Binding MetodoPagoNombre}" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                </HorizontalStackLayout>
+                                <Label Grid.Row="2" Grid.Column="1"
+                                       Text="{Binding FechaTexto}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource TextMuted}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+    </Grid>
+</ContentPage>

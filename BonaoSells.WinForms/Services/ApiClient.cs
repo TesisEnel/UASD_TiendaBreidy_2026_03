@@ -21,11 +21,23 @@ public static class ApiClient
         PropertyNameCaseInsensitive = true
     };
 
-    private static readonly HttpClient Http = new()
+    private static HttpClient Http = CrearHttpClient();
+
+    private static HttpClient CrearHttpClient() => new()
     {
         BaseAddress = new Uri(Environment.GetEnvironmentVariable("BONAOSELLS_API_URL") ?? "http://localhost:5011/"),
         Timeout = TimeSpan.FromSeconds(15)
     };
+
+    public static void ConfigureHttpClient(HttpClient httpClient)
+    {
+        Http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+    }
+
+    public static void ResetHttpClient()
+    {
+        Http = CrearHttpClient();
+    }
 
     public static async Task<LoginResponse> LoginAsync(string usuarioOCorreo, string contrasena)
     {
@@ -117,6 +129,21 @@ public static class ApiClient
         try
         {
             using var response = await Http.PutAsJsonAsync(endpoint, payload);
+            return response.IsSuccessStatusCode
+                ? ApiResult<bool>.Ok(true)
+                : ApiResult<bool>.Fail(await ExtraerErrorAsync(response));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return ApiResult<bool>.Fail(FormatearExcepcion(ex));
+        }
+    }
+
+    public static async Task<ApiResult<bool>> PatchAsync<TReq>(string endpoint, TReq payload)
+    {
+        try
+        {
+            using var response = await Http.PatchAsJsonAsync(endpoint, payload);
             return response.IsSuccessStatusCode
                 ? ApiResult<bool>.Ok(true)
                 : ApiResult<bool>.Fail(await ExtraerErrorAsync(response));

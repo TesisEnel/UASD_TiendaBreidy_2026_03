@@ -241,13 +241,25 @@ namespace BonaoSells.WinForms
                     Costo = item.Costo,
                     Itbis = item.Itbis
                 };
-                await ApiClient.PostAsync<VentaDetalleDto, VentaDetalleDto>("api/ventadetalles", detalle);
+                var detRes = await ApiClient.PostAsync<VentaDetalleDto, VentaDetalleDto>("api/ventadetalles", detalle);
+                if (!detRes.Exito)
+                {
+                    btnGuardarVenta.Enabled = true;
+                    MessageBox.Show(detRes.MensajeError ?? $"No se pudo guardar el detalle de '{item.Producto}'.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
 
                 var prod = _productos.FirstOrDefault(p => p.ProductoId == item.ProductoId);
                 if (prod != null && prod.Stock.HasValue)
                 {
                     prod.Stock = Math.Max(0, prod.Stock.Value - item.Cantidad);
-                    await ApiClient.PutAsync($"api/productos/{prod.ProductoId}", prod);
+                    var stockRes = await ApiClient.PutAsync($"api/productos/{prod.ProductoId}", prod);
+                    if (!stockRes.Exito)
+                    {
+                        btnGuardarVenta.Enabled = true;
+                        MessageBox.Show(stockRes.MensajeError ?? $"La venta se guardó, pero no se pudo actualizar el stock de '{item.Producto}'.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
                 }
             }
 
