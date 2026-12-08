@@ -42,7 +42,7 @@ jobs:
       - name: Restore dependencies
         # La solución incluye WinForms (net10.0-windows); habilita su targeting
         # desde el runner Ubuntu. Las pruebas usan SQLite en memoria.
-        run: dotnet restore GestionCirugiaPlastica.slnx -p:EnableWindowsTargeting=true
+        run: dotnet restore BonaoSells.slnx -p:EnableWindowsTargeting=true
 
       # 4) Instala la herramienta de SonarScanner para .NET. Si el secreto
       # SONAR_TOKEN no existe, esta parte se omite para que el pipeline no falle.
@@ -67,22 +67,21 @@ jobs:
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet sonarscanner begin \
             /o:"tesisenel" \
-            /k:"TesisEnel_UASD_GestionCirugiaPlastica_2026_03" \
+            /k:"almontedelacruzjosemanuel-bot_tienda" \
             /d:sonar.token="${SONAR_TOKEN}" \
             /d:sonar.host.url="https://sonarcloud.io"
 
       # 7) Compila la solución en modo Release. El flag --no-restore evita que
       # vuelva a restaurar paquetes ya descargados y acelera la ejecución.
       - name: Build solution
-        run: dotnet build GestionCirugiaPlastica.slnx --configuration Release --no-restore -p:EnableWindowsTargeting=true
+        run: dotnet build BonaoSells.slnx --configuration Release --no-restore -p:EnableWindowsTargeting=true
 
       # 8) Ejecuta la suite de pruebas del proyecto. Si alguna prueba falla,
       # el workflow marcará el pipeline como fallido.
       # Además, guardamos los resultados en formato TRX para que GitHub pueda
       # mostrarlos de forma amigable en la interfaz.
       - name: Run tests
-        run: dotnet test --configuration Release --no-build --verbosity minimal --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
-
+        run: dotnet test BonaoSells.slnx --configuration Release --no-build -p:EnableWindowsTargeting=true --verbosity minimal --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
       # 9) Cierra la analítica de SonarCloud para finalizar el análisis y enviar
       # los resultados al proyecto configurado en SonarCloud.
       - name: End SonarCloud analysis
