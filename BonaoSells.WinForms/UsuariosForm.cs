@@ -32,8 +32,8 @@ namespace BonaoSells.WinForms
             btnNuevo.Click += (_, _) => LimpiarCampos();
             btnGuardar.Click += BtnGuardar_Click;
             btnEditar.Click += BtnEditar_Click;
-            btnActivar.Click += (_, _) => CambiarEstadoAsync(true);
-            btnDesactivar.Click += (_, _) => CambiarEstadoAsync(false);
+            btnActivar.Click += async (_, _) => await CambiarEstadoAsync(true);
+            btnDesactivar.Click += async (_, _) => await CambiarEstadoAsync(false);
             btnEliminar.Click += BtnEliminar_Click;
         }
 
@@ -207,7 +207,7 @@ namespace BonaoSells.WinForms
             await CargarDatosAsync();
         }
 
-        private async void CambiarEstadoAsync(bool activo)
+        private async Task CambiarEstadoAsync(bool activo)
         {
             if (_usuarioSeleccionadoId is null)
             {

@@ -49,13 +49,13 @@ namespace BonaoSells.WinForms
 
             Hide();
             using var homeForm = new home();
-            var dialogResult = homeForm.ShowDialog(this);
+            var dialogResult = await homeForm.ShowDialogAsync(this);
 
             if (dialogResult == DialogResult.Retry)
             {
                 txtContrasena.Clear();
                 lblEstadoLogin.Text = string.Empty;
-                Show();
+                await ShowAsync();
                 txtUsuario.Focus();
             }
             else

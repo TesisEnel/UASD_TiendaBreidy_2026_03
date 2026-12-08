@@ -62,4 +62,4 @@ app.MapPost("/account/logout", async (HttpContext httpContext) =>
     return Results.Redirect("/login");
 });
 
-app.Run();
+await app.RunAsync();
