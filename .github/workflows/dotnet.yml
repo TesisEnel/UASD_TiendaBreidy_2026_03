@@ -30,7 +30,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore BonaoSells.slnx
+        run: dotnet restore BonaoSells.slnx -p:EnableWindowsTargeting=true
 
       - name: Install SonarScanner
         if: ${{ env.SONAR_TOKEN != '' }}
@@ -54,10 +54,10 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io"
 
       - name: Build solution
-        run: dotnet build BonaoSells.slnx --configuration Release --no-restore
+        run: dotnet build BonaoSells.slnx --configuration Release --no-restore -p:EnableWindowsTargeting=true
 
       - name: Run tests
-        run: dotnet test BonaoSells.slnx --configuration Release --no-build --verbosity minimal --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+        run: dotnet test BonaoSells.slnx --configuration Release --no-build -p:EnableWindowsTargeting=true --verbosity minimal --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
 
       - name: End SonarCloud analysis
         if: ${{ env.SONAR_TOKEN != '' }}
