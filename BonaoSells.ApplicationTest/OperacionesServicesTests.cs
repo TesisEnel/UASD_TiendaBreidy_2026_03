@@ -30,7 +30,7 @@ public class OperacionesServicesTests
             Email = "carlos@test.com",
             Telefono = "8095550001",
             Direccion = "Calle Principal #1",
-            FechaRegistro = new DateTime(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc),
+            FechaRegistro = new DateOnly(2026, 1, 10),
             CiudadId = ciudad.CiudadId
         });
         Assert.True(creado.ClienteId > 0);
@@ -94,7 +94,7 @@ public class OperacionesServicesTests
             Cargo = "Almacén",
             Email = "luis@bonaosells.com",
             Telefono = "8095553333",
-            FechaContratacion = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc)
+            FechaContratacion = new DateOnly(2026, 2, 1)
         });
         Assert.True(emp.EmpleadoId > 0);
         Assert.Single(await empService.ObtenerTodos());
