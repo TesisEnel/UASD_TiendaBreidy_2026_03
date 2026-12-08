@@ -14,5 +14,10 @@ namespace BonaoSells.WinForms
         {
             InitializeComponent();
         }
+
+        private void btnEliminarProducto_Click(object sender, EventArgs e)
+        {
+
+        }
     }
 }

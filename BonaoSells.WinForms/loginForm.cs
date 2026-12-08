@@ -1,8 +1,8 @@
 namespace BonaoSells.WinForms
 {
-    public partial class login : Form
+    public partial class loginForm : Form
     {
-        public login()
+        public loginForm()
         {
             InitializeComponent();
         }
@@ -21,6 +21,16 @@ namespace BonaoSells.WinForms
 
         private void label3_Click(object sender, EventArgs e)
         {
+        }
+
+        private void label2_Click_1(object sender, EventArgs e)
+        {
+
+        }
+
+        private void lblEstadoLogin_Click(object sender, EventArgs e)
+        {
+
         }
     }
 }
