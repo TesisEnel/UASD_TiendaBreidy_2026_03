@@ -158,7 +158,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(611, 450);
+            ClientSize = new Size(696, 537);
             Controls.Add(dgvMarcas);
             Controls.Add(btnCancelar);
             Controls.Add(btnEliminar);

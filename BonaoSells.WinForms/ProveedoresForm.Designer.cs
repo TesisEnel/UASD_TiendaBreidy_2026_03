@@ -73,7 +73,7 @@
             // 
             btnBuscar.Location = new Point(531, 36);
             btnBuscar.Name = "btnBuscar";
-            btnBuscar.Size = new Size(72, 23);
+            btnBuscar.Size = new Size(66, 23);
             btnBuscar.TabIndex = 2;
             btnBuscar.Text = "Buscar";
             btnBuscar.UseVisualStyleBackColor = true;
@@ -81,7 +81,7 @@
             // lblNombre
             // 
             lblNombre.AutoSize = true;
-            lblNombre.Location = new Point(80, 88);
+            lblNombre.Location = new Point(80, 78);
             lblNombre.Name = "lblNombre";
             lblNombre.Size = new Size(51, 15);
             lblNombre.TabIndex = 3;
@@ -89,7 +89,7 @@
             // 
             // txtNombre
             // 
-            txtNombre.Location = new Point(80, 106);
+            txtNombre.Location = new Point(80, 96);
             txtNombre.Name = "txtNombre";
             txtNombre.Size = new Size(249, 23);
             txtNombre.TabIndex = 4;
@@ -97,7 +97,7 @@
             // lblDocumento
             // 
             lblDocumento.AutoSize = true;
-            lblDocumento.Location = new Point(354, 88);
+            lblDocumento.Location = new Point(348, 78);
             lblDocumento.Name = "lblDocumento";
             lblDocumento.Size = new Size(70, 15);
             lblDocumento.TabIndex = 5;
@@ -105,7 +105,7 @@
             // 
             // txtDocumento
             // 
-            txtDocumento.Location = new Point(354, 106);
+            txtDocumento.Location = new Point(348, 96);
             txtDocumento.Name = "txtDocumento";
             txtDocumento.Size = new Size(249, 23);
             txtDocumento.TabIndex = 6;
@@ -113,7 +113,7 @@
             // lblEmail
             // 
             lblEmail.AutoSize = true;
-            lblEmail.Location = new Point(80, 140);
+            lblEmail.Location = new Point(80, 130);
             lblEmail.Name = "lblEmail";
             lblEmail.Size = new Size(36, 15);
             lblEmail.TabIndex = 7;
@@ -121,7 +121,7 @@
             // 
             // txtEmail
             // 
-            txtEmail.Location = new Point(80, 158);
+            txtEmail.Location = new Point(80, 148);
             txtEmail.Name = "txtEmail";
             txtEmail.Size = new Size(249, 23);
             txtEmail.TabIndex = 8;
@@ -129,7 +129,7 @@
             // lblTelefono
             // 
             lblTelefono.AutoSize = true;
-            lblTelefono.Location = new Point(354, 140);
+            lblTelefono.Location = new Point(348, 130);
             lblTelefono.Name = "lblTelefono";
             lblTelefono.Size = new Size(52, 15);
             lblTelefono.TabIndex = 9;
@@ -137,7 +137,7 @@
             // 
             // mtxtTelefono
             // 
-            mtxtTelefono.Location = new Point(354, 158);
+            mtxtTelefono.Location = new Point(348, 148);
             mtxtTelefono.Name = "mtxtTelefono";
             mtxtTelefono.Size = new Size(249, 23);
             mtxtTelefono.TabIndex = 10;
@@ -145,7 +145,7 @@
             // lblDireccion
             // 
             lblDireccion.AutoSize = true;
-            lblDireccion.Location = new Point(80, 192);
+            lblDireccion.Location = new Point(80, 182);
             lblDireccion.Name = "lblDireccion";
             lblDireccion.Size = new Size(57, 15);
             lblDireccion.TabIndex = 11;
@@ -153,16 +153,16 @@
             // 
             // txtDireccion
             // 
-            txtDireccion.Location = new Point(80, 210);
+            txtDireccion.Location = new Point(80, 200);
             txtDireccion.Name = "txtDireccion";
-            txtDireccion.Size = new Size(523, 33);
+            txtDireccion.Size = new Size(517, 31);
             txtDireccion.TabIndex = 12;
             txtDireccion.Text = "";
             // 
             // lblCiudad
             // 
             lblCiudad.AutoSize = true;
-            lblCiudad.Location = new Point(80, 255);
+            lblCiudad.Location = new Point(80, 245);
             lblCiudad.Name = "lblCiudad";
             lblCiudad.Size = new Size(45, 15);
             lblCiudad.TabIndex = 13;
@@ -171,14 +171,14 @@
             // cmbCiudad
             // 
             cmbCiudad.FormattingEnabled = true;
-            cmbCiudad.Location = new Point(80, 273);
+            cmbCiudad.Location = new Point(80, 263);
             cmbCiudad.Name = "cmbCiudad";
-            cmbCiudad.Size = new Size(523, 23);
+            cmbCiudad.Size = new Size(517, 23);
             cmbCiudad.TabIndex = 14;
             // 
             // btnNuevo
             // 
-            btnNuevo.Location = new Point(80, 311);
+            btnNuevo.Location = new Point(80, 301);
             btnNuevo.Name = "btnNuevo";
             btnNuevo.Size = new Size(75, 23);
             btnNuevo.TabIndex = 15;
@@ -187,7 +187,7 @@
             // 
             // btnGuardar
             // 
-            btnGuardar.Location = new Point(191, 311);
+            btnGuardar.Location = new Point(191, 301);
             btnGuardar.Name = "btnGuardar";
             btnGuardar.Size = new Size(75, 23);
             btnGuardar.TabIndex = 16;
@@ -196,7 +196,7 @@
             // 
             // btnEditar
             // 
-            btnEditar.Location = new Point(303, 311);
+            btnEditar.Location = new Point(303, 301);
             btnEditar.Name = "btnEditar";
             btnEditar.Size = new Size(75, 23);
             btnEditar.TabIndex = 17;
@@ -205,7 +205,7 @@
             // 
             // btnEliminar
             // 
-            btnEliminar.Location = new Point(416, 311);
+            btnEliminar.Location = new Point(416, 301);
             btnEliminar.Name = "btnEliminar";
             btnEliminar.Size = new Size(75, 23);
             btnEliminar.TabIndex = 18;
@@ -214,7 +214,7 @@
             // 
             // btnCancelar
             // 
-            btnCancelar.Location = new Point(528, 311);
+            btnCancelar.Location = new Point(522, 301);
             btnCancelar.Name = "btnCancelar";
             btnCancelar.Size = new Size(75, 23);
             btnCancelar.TabIndex = 19;
@@ -224,15 +224,15 @@
             // dgvProveedores
             // 
             dgvProveedores.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvProveedores.Location = new Point(80, 408);
+            dgvProveedores.Location = new Point(80, 393);
             dgvProveedores.Name = "dgvProveedores";
-            dgvProveedores.Size = new Size(523, 117);
+            dgvProveedores.Size = new Size(517, 117);
             dgvProveedores.TabIndex = 20;
             // 
             // label1
             // 
             label1.AutoSize = true;
-            label1.Location = new Point(80, 390);
+            label1.Location = new Point(80, 375);
             label1.Name = "label1";
             label1.Size = new Size(129, 15);
             label1.TabIndex = 21;
